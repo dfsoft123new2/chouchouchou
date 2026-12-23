@@ -646,7 +646,7 @@ for(const [grade,mult] of [['SGR',300],['UGR',540],['SP',1500],['SSP',5000]]){
 }
 const advancedIds=special.indices.slice(4);
 // Keep the first 146 save slots in their original order.
-packs.push({level:7,title:'帝冕',cost:1e11,chances:[40,25,15,10,6.5,2.5,.75,.2,.05],rates:[10000,15000,20000,30000,50000,150000,600000,3000000,16000000]});
+packs.push({level:7,title:'帝冕',cost:5e11,chances:[40,25,15,10,6.5,2.5,.75,.2,.05],rates:[10000,15000,20000,30000,50000,150000,600000,3000000,16000000]});
 registerPack(packs[6]);
 const specialSpeed=s=>Math.min(100,s.rebirths/100);
 const specialDelay=s=>1000/specialSpeed(s);
