@@ -652,9 +652,10 @@ const specialSpeed=s=>Math.min(100,s.rebirths/100);
 const specialDelay=s=>1000/specialSpeed(s);
 const specialCost=(s,high=false)=>high?100000*(1+s.advancedDraws):100+s.specialDraws-s.advancedDraws;
 const value=i=>cards[i].rate;
+const rebirthLimit=10000;
 const rebirthFactor=n=>(1+n)**.5;
 const rebirthCost=n=>(1+n)*1e8;
-if(typeof module!=='undefined')module.exports={advancedIds,special,specialCost,specialDelay,packs,cards,value,rebirthFactor,rebirthCost};
+if(typeof module!=='undefined')module.exports={rebirthLimit,advancedIds,special,specialCost,specialDelay,packs,cards,value,rebirthFactor,rebirthCost};
 
 const fresh=()=>({gold:1000,specialDraws:0,advancedDraws:0,lastAdvanced:-1,autoAdvanced:false,autoSpecial:false,nextSpecial:0,specialReady:0,best:0,specialPower:0,lastSpecial:-1,rebirths:0,rebirthCoins:0,autoRebirth:false,time:Date.now(),levels:[0,0,0,0],pack:1,cards:Array(cards.length).fill(0),auto:false,next:0,ready:0,packs:0,log:[]});
 const price=(s,i)=>[1000,2000,10000,1e6][i]*[2,5,2,20][i]**s.levels[i];
@@ -679,6 +680,7 @@ function drawSpecial(s,auto,high=false){
 function migrate(s){
  rates.delete(s);while(s.cards.length<cards.length)s.cards.push(0);
  s.rebirths??=0;s.rebirthCoins??=0;s.autoRebirth??=false;
+ if(s.rebirths>=rebirthLimit){s.rebirths=rebirthLimit;s.autoRebirth=false}
  s.autoSpecial??=false;s.nextSpecial??=0;s.specialReady??=0;s.lastSpecial??=-1;
  s.advancedDraws??=0;s.lastAdvanced??=-1;s.autoAdvanced??=false;
  s.best=0;s.specialPower=0;s.specialDraws=0;
@@ -688,9 +690,11 @@ function migrate(s){
  });
 }
 function rebirth(s){
+ if(s.rebirths>=rebirthLimit)return '重生已达上限';
  const cost=rebirthCost(s.rebirths);
  if(s.gold<cost)return '金币不足';
  s.gold-=cost;s.rebirths++;s.rebirthCoins+=s.rebirths;
+ if(s.rebirths===rebirthLimit)s.autoRebirth=false;
 }
 const autoDelay=s=>Math.max(10,10000/Math.max(1,s.levels[2]));
 const thresholds=packs.map(p=>{let sum=0;return p.chances.map(n=>(sum+=n)/100)});
@@ -718,7 +722,7 @@ function earn(s,t){
  let seconds=(t-s.time)/1000;
  if(s.autoRebirth&&s.rebirths>=10){
   // Settle each purchase at the instant it becomes affordable, before the next draw.
-  while(true){
+  while(s.rebirths<rebirthLimit){
    const cost=rebirthCost(s.rebirths),income=rate(s);
    if(s.gold>=cost){rebirth(s);continue}
    if(!income||s.gold+income*seconds<cost)break;
@@ -766,6 +770,7 @@ function act(s,op){
  }
  if(op==='rebirth')return rebirth(s);
  if(op==='autoRebirth'){
+  if(s.rebirths>=rebirthLimit)return '重生已达上限';
   if(s.rebirths<10)return '重生 10 次后解锁';
   s.autoRebirth=!s.autoRebirth;if(s.autoRebirth)earn(s,s.time);return;
  }
@@ -1289,23 +1294,30 @@ function renderRebirth(){
  $('#rbHome').setAttribute('aria-pressed',!opened);$('#rbPacks').setAttribute('aria-pressed',opened&&!high);
  }
  if(opened)renderSpecial();
- const n=s.rebirths,cost=rebirthCost(n),ready=s.gold>=cost;
+ const n=s.rebirths,capped=n>=rebirthLimit,cost=rebirthCost(n),ready=!capped&&s.gold>=cost;
  const factor=k=>'×'+num(rebirthFactor(k));
  text($('#rbCoins'),coinText(Math.round(s.rebirthCoins*100))+' 枚');
  if(opened)return;
- const progress=Math.min(1,s.gold/cost);
+ const progress=capped?1:Math.min(1,s.gold/cost);
  const meter=$('#rbProgress');if(meter.value!==progress)meter.value=progress;
  text($('#rbPercent'),(ready?100:Math.floor(progress*1000)/10)+'%');
- text($('#rbStatus'),ready?'金币已足够':`还差 ${num(Math.ceil(cost-s.gold))} 金币`);
+ text($('#rbStatus'),capped?'重生已达上限':ready?'金币已足够':`还差 ${num(Math.ceil(cost-s.gold))} 金币`);
  const action=$('#rebirthNow');if(action.disabled===ready)action.disabled=!ready;
  const k=n+':'+s.autoRebirth;if(rbKey===k)return;rbKey=k;
- $('#rbCount').textContent=num(n);
- $('#rbNext').textContent=`第 ${num(n+1)} 次重生`;
+ $('#rbCount').textContent=fullNumber.format(n);
+ action.textContent=capped?'已达上限':'立即重生';
+ $('#rbToggle').disabled=capped||n<10;$('#rbToggle').setAttribute('aria-checked',s.autoRebirth);
+ if(capped){
+  $('#rbNext').textContent='重生圆满';$('#rbBoost').textContent=factor(n);
+  $('#rbReward').textContent=$('#rbCost').textContent='—';
+  $('#rbHint').textContent='已达上限，自动重生已停止';return;
+ }
+ $('#rbNext').textContent=`第 ${fullNumber.format(n+1)} 次重生`;
  $('#rbBoost').textContent=factor(n)+'　→　'+factor(n+1);
  $('#rbReward').textContent='+'+num(n+1)+' 重生币';$('#rbCost').textContent=num(cost)+' 金币';
 
  $('#rbHint').textContent=n<10?`再重生 ${10-n} 次解锁`:s.autoRebirth?'已开启，金币足够时自动扣费重生':'开启后，金币足够时自动扣费重生';
- $('#rbToggle').disabled=n<10;$('#rbToggle').setAttribute('aria-checked',s.autoRebirth);
+
 }
 $('#rebirthNow').onclick=()=>sync('rebirth');$('#rbToggle').onclick=()=>sync('autoRebirth');
 let priorRebirths;
