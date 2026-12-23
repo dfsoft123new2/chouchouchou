@@ -1559,16 +1559,19 @@ try{offline=JSON.parse(storage.getItem(saveKey))}catch{}
 if(!offline)offline=fresh();
 migrate(offline);
 while(offline.cards.length<cards.length)offline.cards.push(0);
-if(offline.autoSpecial)offline.nextSpecial=Date.now()+specialDelay(offline);
-if(offline.auto)offline.next=Date.now()+Math.max(10,10000/Math.max(1,offline.levels[2]));
+// A discarded tab is still an active game. Preserve the scheduled draw times.
+const restoredTab=document.wasDiscarded||performance.getEntriesByType('navigation')[0]?.type==='reload';
+const resumeAt=restoredTab?offline.time:Date.now();
+if(offline.autoSpecial&&(!restoredTab||!(offline.nextSpecial>=offline.time)))offline.nextSpecial=resumeAt+specialDelay(offline);
+if(offline.auto&&(!restoredTab||!(offline.next>=offline.time)))offline.next=resumeAt+autoDelay(offline);
 let warned=false,checkpoint=Date.now()+30000;
 function persist(){
  try{storage.setItem(saveKey,JSON.stringify(offline))}
  catch{if(!warned){warned=true;notify('浏览器禁止存档，请允许本地存储')}}
 }
-function backgroundTick(){
+function backgroundTick(force=false){
  const before=offline.packs,previous=offline.rebirths,opened=offline.specialDraws,now=Date.now();tick(offline,now);
- if(offline.packs!==before||offline.rebirths!==previous||opened!==offline.specialDraws||now>=checkpoint){persist();checkpoint=now+30000}
+ if(force||offline.packs!==before||offline.rebirths!==previous||opened!==offline.specialDraws||now>=checkpoint){persist();checkpoint=now+30000}
 }
 function sync(op='state'){
  const t=Date.now();tick(offline,t);
@@ -1579,22 +1582,27 @@ function sync(op='state'){
  render();
  if(err){if(err!=='冷却中')notify(err)}else if(op==='draw')cooldown();else if(/^[0-3]$/.test(op)){notify(upgrades[op]+' 已升至 Lv. '+s.levels[op]);chime(true)}
 }
-window.addEventListener('pagehide',persist);
-let keepAliveWorker=null,workerUrl='';
-try{
- workerUrl=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1000)'],{type:'text/javascript'}));
- keepAliveWorker=new Worker(workerUrl);
- keepAliveWorker.onmessage=()=>{if(document.hidden)backgroundTick()};
-}catch{}
-let foregroundTimer=null;
-function visibilityChanged(){
- if(foregroundTimer!==null){clearInterval(foregroundTimer);foregroundTimer=null}
- if(document.hidden){backgroundTick()}
- else{sync();foregroundTimer=setInterval(()=>sync(),1000)}
+// All timers advance the same clock. A delayed or duplicate pulse cannot grant extra draws.
+let keepAliveWorker=null;
+function pulse(){
+ if(!document.hidden){sync();return}
+ if(Date.now()-offline.time>=900)backgroundTick();
 }
+try{
+ const url=URL.createObjectURL(new Blob(['let timer;onmessage=e=>{clearInterval(timer);if(e.data)timer=setInterval(()=>postMessage(0),1000)}'],{type:'text/javascript'}));
+ try{keepAliveWorker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+ keepAliveWorker.onmessage=()=>{if(document.hidden)pulse()};
+}catch{}
+function visibilityChanged(){
+ keepAliveWorker?.postMessage(document.hidden);
+ if(document.hidden)backgroundTick(true);else sync();
+}
+// Also runs when local-file policy prevents starting a worker.
+setInterval(pulse,1000);
 document.addEventListener('visibilitychange',visibilityChanged);
-if(!document.hidden)foregroundTimer=setInterval(()=>sync(),1000);
-// Keep the worker alive across back/forward cache restoration.
+document.addEventListener('freeze',()=>backgroundTick(true));
+document.addEventListener('resume',visibilityChanged);
+window.addEventListener('pagehide',()=>backgroundTick(true));
 window.addEventListener('pageshow',visibilityChanged);
 sync();
 $('#draw').onclick=()=>sync('draw');$('#toggle').onclick=()=>s?.levels[2]?sync('auto'):notify('请先升级自动抽卡');document.querySelectorAll('.up button').forEach((b,i)=>b.onclick=()=>sync(String(i)));
