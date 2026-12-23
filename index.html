@@ -146,7 +146,7 @@ aside{padding:12px}
 <path fill="#fff8da" d="M49 12L50.5 17L55 18.5L50.5 20L49 25L47.5 20L43 18.5L47.5 17Z"/></svg>
 </span>叠光</div><nav><button class="active">抽卡</button><button>卡牌图鉴</button><button>卡牌库</button><button>重生</button><button>抽卡记录</button></nav><div class="wallet"><i class="coin"></i><strong id="money">1,000</strong><span id="income">+0 / 秒</span></div><button id="sound" title="音效"></button></header>
 <section id="rebirth" hidden>
- <div class="albumHead"><div id="rbTabs"><button id="rbHome" aria-pressed="true">重生</button><button id="rbPacks" aria-pressed="false">重生卡包</button></div><span>重生币　<b id="rbCoins"></b></span></div>
+ <div class="albumHead"><div id="rbTabs"><button id="rbHome" aria-pressed="true">重生</button><button id="rbPacks" aria-pressed="false">重生卡包</button><button id="rbAdvanced" aria-pressed="false">高级重生卡包</button></div><span>重生币　<b id="rbCoins"></b></span></div>
  <div class="rbLayout">
   <div class="rbPrint"><svg viewBox="0 0 780 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><div>已重生<strong id="rbCount"></strong>次</div>
   </div>
@@ -169,7 +169,7 @@ aside{padding:12px}
    <section class="spInfo"><h2>重生卡包</h2>
     <p>每包 1 张，重生卡无变体。产出随最强非重生卡提升，黄金、钻石和彩虹变体均计入。</p>
     <div class="rbRow">最强单卡<b id="spBase"></b></div><div class="rbRow">重生卡总产出<b id="spIncome"></b></div>
-    <div class="rbRow">累计抽取<b id="spCount"></b></div>
+    <div class="rbRow">本包累计抽取<b id="spCount"></b></div>
     <div class="rbAuto"><div>自动抽取<small id="spHint"></small></div><button id="spAuto" role="switch" aria-label="自动抽取重生卡"></button></div>
    </section>
   </div>
@@ -180,7 +180,7 @@ aside{padding:12px}
  <div class="albumHead"><h1>卡牌库</h1><span id="stats"><span></span>　<b></b></span></div>
  <div class="inventory"><section id="featured"></section><section>
  <div class="sortBar"><div id="sorting"><button>单张产出排序</button><button>合计产出排序</button><button>概率排序</button><button>数量排序</button></div>
- <select id="scope" aria-label="筛选卡包"><option value="-1">全部卡包</option><option value="0">1 级 · 潮生</option><option value="1">2 级 · 星海</option><option value="2">3 级 · 极光</option><option value="3">4 级 · 日蚀</option><option value="4">5 级 · 赤霄</option><option value="5">6 级 · 天阙</option><option value="6">重生卡包</option></select></div>
+ <select id="scope" aria-label="筛选卡包"><option value="-1">全部卡包</option><option value="0">1 级 · 潮生</option><option value="1">2 级 · 星海</option><option value="2">3 级 · 极光</option><option value="3">4 级 · 日蚀</option><option value="4">5 级 · 赤霄</option><option value="5">6 级 · 天阙</option><option value="6">重生卡包</option><option value="7">高级重生卡包</option></select></div>
  <div id="ledger"></div><div class="empty" id="noCards" hidden>还没有这类卡牌<a href="#album">查看图鉴 →</a></div></section></div>
 </section>
 <style>body{--red:#f5d493;--line:#bdd8df30;--mute:#b6c8cc;background:#071117;min-height:100vh;display:flow-root;font-variant-numeric:tabular-nums}
@@ -584,6 +584,11 @@ body[data-pack] #types button small span{white-space:nowrap;display:inline-block
 #ledger .line:first-child{background:#eeeee9;z-index:2;border-bottom:1px solid #16304730}
 #trail button,#spResult,.rbRow{font-variant-numeric:tabular-nums}
 @media(min-width:951px){body:not([data-pack='5']):not([data-pack='6']) #types button .card{width:clamp(60px,8.5svh,88px)}#trail button{padding-inline:7px}.desk .recentTop{margin-bottom:6px}#levels button{padding-inline:14px}#proofIndex{gap:clamp(8px,1vw,20px)}}
+
+.advanced .spStage .shore{filter:hue-rotate(43deg) saturate(1.16)}
+.advanced .spInfo h2{color:#532d55}
+.advanced #spDraw{background:#ffdf97;color:#392039}
+@media(max-width:760px){#rebirth .albumHead{flex-wrap:wrap;height:auto;gap:6px}#rbTabs{width:100%;justify-content:space-between;gap:4px}#rbTabs button{font-size:clamp(15px,4.6vw,21px);white-space:nowrap}#rebirth .albumHead>span{margin-left:auto}}
 </style>
 <section id="album" hidden><div class="albumHead"><h1>卡牌图鉴</h1><span id="total"></span></div><div class="shelf"><div id="levels"></div><section><div class="filters"><div id="owned"></div><select id="edition" aria-label="变体筛选"><option value="-1">全部版本</option></select></div><div id="proofIndex"></div><div id="entries"></div></section></div></section>
 <main>
@@ -625,30 +630,39 @@ special.grades.forEach((grade,r)=>{
  cards.push({level:'R',special:true,grade,r,rate:0,chance:special.weights[r]/100,mult:special.percent[r]/100});
 });
 packs.slice(4).forEach(registerPack);
+// Append only: original card IDs must survive upgrades and imports.
+const standardIds=special.indices.slice();
+for(const [grade,mult] of [['SGR',300],['UGR',540],['SP',1500],['SSP',5000]]){
+ const r=special.indices.length;
+ special.indices.push(cards.length);special.grades.push(grade);special.percent.push(mult*100);
+ cards.push({level:'R',special:true,grade,r,rate:0,chance:special.weights[r-4]/100,mult});
+}
+const advancedIds=special.indices.slice(4);
 const specialSpeed=s=>Math.min(100,s.rebirths/100);
 const specialDelay=s=>1000/specialSpeed(s);
-const specialCost=s=>100+s.specialDraws;
+const specialCost=(s,high=false)=>high?100000*(1+s.advancedDraws):100+s.specialDraws-s.advancedDraws;
 const value=i=>cards[i].rate;
 const rebirthFactor=n=>(1+n)**.5;
 const rebirthCost=n=>(1+n)*1e8;
-if(typeof module!=='undefined')module.exports={special,specialCost,specialDelay,packs,cards,value,rebirthFactor,rebirthCost};
+if(typeof module!=='undefined')module.exports={advancedIds,special,specialCost,specialDelay,packs,cards,value,rebirthFactor,rebirthCost};
 
-const fresh=()=>({gold:1000,specialDraws:0,autoSpecial:false,nextSpecial:0,specialReady:0,best:0,specialPower:0,lastSpecial:-1,rebirths:0,rebirthCoins:0,autoRebirth:false,time:Date.now(),levels:[0,0,0,0],pack:1,cards:Array(cards.length).fill(0),auto:false,next:0,ready:0,packs:0,log:[]});
+const fresh=()=>({gold:1000,specialDraws:0,advancedDraws:0,lastAdvanced:-1,autoAdvanced:false,autoSpecial:false,nextSpecial:0,specialReady:0,best:0,specialPower:0,lastSpecial:-1,rebirths:0,rebirthCoins:0,autoRebirth:false,time:Date.now(),levels:[0,0,0,0],pack:1,cards:Array(cards.length).fill(0),auto:false,next:0,ready:0,packs:0,log:[]});
 const price=(s,i)=>[1000,2000,10000,1e6][i]*[2,5,2,20][i]**s.levels[i];
 const delay=s=>Math.max(10,1000*.95**s.levels[0]);
 const rates=new WeakMap();
 const baseRate=s=>{if(!rates.has(s))rates.set(s,s.cards.reduce((v,n,i)=>v+n*value(i),0));return rates.get(s)};
 const rate=s=>(baseRate(s)+s.best*s.specialPower/100)*rebirthFactor(s.rebirths);
-function rollSpecial(random=Math.random()){
+function rollSpecial(random=Math.random(),high=false){
  let total=0;
- for(let r=0;r<special.weights.length;r++)if(random<(total+=special.weights[r])/10000)return special.indices[r];
+ for(let r=0;r<special.weights.length;r++)if(random<(total+=special.weights[r])/10000)return (high?advancedIds:special.indices)[r];
 }
-function drawSpecial(s,auto){
+function drawSpecial(s,auto,high=false){
  if(s.time<s.specialReady)return '冷却中';
- const cost=specialCost(s),balance=Math.round(s.rebirthCoins*100);
+ const cost=specialCost(s,high),balance=Math.round(s.rebirthCoins*100);
  if(balance<cost)return '重生币不足';
- const i=rollSpecial();s.rebirthCoins=(balance-cost)/100;
- s.cards[i]++;s.specialPower+=special.percent[cards[i].r];s.specialDraws++;s.lastSpecial=i;
+ const i=rollSpecial(undefined,high);s.rebirthCoins=(balance-cost)/100;
+ s.cards[i]++;s.specialPower+=special.percent[cards[i].r];s.specialDraws++;
+ if(high){s.advancedDraws++;s.lastAdvanced=i}else s.lastSpecial=i;
  s.specialReady=s.time+10;
  if(!auto&&s.autoSpecial)s.nextSpecial=Math.max(s.nextSpecial,s.specialReady);
 }
@@ -656,6 +670,7 @@ function migrate(s){
  rates.delete(s);while(s.cards.length<cards.length)s.cards.push(0);
  s.rebirths??=0;s.rebirthCoins??=0;s.autoRebirth??=false;
  s.autoSpecial??=false;s.nextSpecial??=0;s.specialReady??=0;s.lastSpecial??=-1;
+ s.advancedDraws??=0;s.lastAdvanced??=-1;s.autoAdvanced??=false;
  s.best=0;s.specialPower=0;s.specialDraws=0;
  cards.forEach((c,i)=>{const n=s.cards[i]||0;if(!n)return;
   if(c.special){s.specialPower+=n*special.percent[c.r];s.specialDraws+=n}
@@ -707,11 +722,11 @@ function tick(s,t){
  if(t<s.time)return;
  if(s.autoSpecial&&s.rebirths>=100){
   while(s.nextSpecial<=t){
-   if(!s.autoRebirth&&Math.round(s.rebirthCoins*100)<specialCost(s)){
+   if(!s.autoRebirth&&Math.round(s.rebirthCoins*100)<specialCost(s,s.autoAdvanced)){
     const interval=specialDelay(s);s.nextSpecial+=(Math.floor((t-s.nextSpecial)/interval)+1)*interval;break;
    }
    tickGold(s,s.nextSpecial);
-   drawSpecial(s,true);s.nextSpecial+=specialDelay(s);
+   drawSpecial(s,true,s.autoAdvanced);s.nextSpecial+=specialDelay(s);
   }
  }
  tickGold(s,t);
@@ -733,10 +748,11 @@ function tickGold(s,t){
  earn(s,t);
 }
 function act(s,op){
+ if(op==='advancedDraw')return drawSpecial(s,false,true);
  if(op==='specialDraw')return drawSpecial(s,false);
- if(op==='autoSpecial'){
+ if(op==='autoSpecial'||op==='autoAdvanced'){
   if(s.rebirths<100)return '重生 100 次后解锁';
-  s.autoSpecial=!s.autoSpecial;s.nextSpecial=s.time+specialDelay(s);return;
+  const high=op==='autoAdvanced';s.autoSpecial=!s.autoSpecial||s.autoAdvanced!==high;s.autoAdvanced=high;s.nextSpecial=s.time+specialDelay(s);return;
  }
  if(op==='rebirth')return rebirth(s);
  if(op==='autoRebirth'){
@@ -814,7 +830,7 @@ function skyPrint(r,x,y,size,light,dark){
  case 4:art=`<circle cx="-17" cy="-10" r="33"/><circle cx="17" cy="10" r="33" stroke="${light}" stroke-width="4" fill="${dark}"/>${sparkle(17,10,1.6,light)}`;break;
  case 5:art=`${repeat(16,k=>`<path d="M-5 -33L0 -${k%2?48:61} 5 -33Z" transform="rotate(${k*22.5})"/>`)}<circle r="32"/><circle r="26" fill="${dark}"/>`;break;
  case 6:art=`<g transform="scale(.7)">${emblem(9,light,dark)}</g>`;break;
- default:art=`<g transform="scale(.82)">${emblem(10,light,dark)}</g>${repeat(4,k=>`<path transform="rotate(${k*90+45})" d="M0 -63L5 -44 0 -29 -5 -44Z"/>`)}`;
+ default:art=`<g transform="scale(.82)">${emblem(14,light,dark)}</g>${repeat(4,k=>`<path transform="rotate(${k*90+45})" d="M0 -63L5 -44 0 -29 -5 -44Z"/>`)}`;
  }
  return `<g transform="translate(${x} ${y}) scale(${size/50})" fill="${light}">${art}</g>`;
 }
@@ -895,7 +911,7 @@ function master(i){
  ${corners(16,50,168,199,v?foil:'#fff7dd')}
  <g fill="${lettering}" font-weight="bold"><text x="17" y="36" font-size="16" font-family="Georgia">${['I','II','III','IV','V','VI'][level-1]} · 0${r+1}</text><text x="182" y="36" text-anchor="end" font-size="14">${names[r]}</text>
  <text x="17" y="277" font-size="14">${variants[v]}</text><text data-face="${i}" x="182" y="279" text-anchor="end" font-size="${value(i)>=1000?17:22}" font-family="Georgia">+${faceRate(value(i))}</text></g>
- <path d="M79 31H85M115 31H121" stroke="${lettering}" stroke-width=".75"/><g transform="translate(100 30) scale(.148)" fill="${lettering}">${emblem([0,2,4,1,6,5,9,10][r],lettering,base)}</g>
+ <path d="M79 31H85M115 31H121" stroke="${lettering}" stroke-width=".75"/><g transform="translate(100 30) scale(.148)" fill="${lettering}">${emblem([0,2,4,1,6,5,9,14][r],lettering,base)}</g>
  <g transform="translate(100 249)"><path d="M-48 -7H48L37 7H-37Z" fill="${ink}" stroke="${v?foil:'#fff9e6'}"/>${repeat(r+1,k=>`<path d="M0 -4L3.5 0 0 4 -3.5 0Z" transform="translate(${(k-r/2)*(r===7?10:12)} 0)" fill="${v?foil:'#fff9e6'}"/>`)}</g></svg>`;
 }
 function pack(p){
@@ -947,9 +963,10 @@ const allIds=cards.map((_,i)=>i),unit=new Float64Array(cards.length),total=new F
 let leader='';
 function updateVault(){
  vaultKey=cardRevision();
- const group=sets[+scope.value],ids=(group?group.indices:allIds).filter(i=>s.cards[i]);
+ const group=+scope.value>=6?{indices:+scope.value===7?advancedIds:standardIds}:sets[+scope.value],ids=(group?group.indices:allIds).filter(i=>s.cards[i]);
  const factor=rebirthFactor(s.rebirths);for(const i of ids){const c=cards[i];unit[i]=(c.special?s.best*c.mult:c.rate)*factor;total[i]=unit[i]*s.cards[i]}
- const metric=[unit,total,rarityOrder,s.cards][order];
+ const odds=i=>+scope.value===7?special.weights[cards[i].r-4]/100:probability(i);
+ const metric=[unit,total,+scope.value===7?cards.map((_,i)=>-odds(i)):rarityOrder,s.cards][order];
  ids.sort((a,b)=>metric[b]-metric[a]||total[b]-total[a]||a-b);
  const count=ids.reduce((v,i)=>v+s.cards[i],0),income=group?ids.reduce((v,i)=>v+total[i],0):s.rate;
  text($('#stats span'),`${ids.length} 种　${num(count)} 张`);text($('#stats b'),`+${num(income)} 金币 / 秒`);
@@ -964,7 +981,7 @@ function updateVault(){
   feature.innerHTML=ids.length?`<button data-card="${top}">${card(top)}<strong>${cards[top].special?'':cards[top].level+'级 '}${name(top)}</strong><small>${['单张产出','合计产出','获取概率','持有数量'][order]}</small><b></b>${order===1?'<span></span>':''}</button>`:'';
  }
  if(ids.length){
-  text(feature.querySelector('b'),order===2?formatChance(probability(top)):order===3?num(s.cards[top])+' 张':'+'+num(metric[top])+' 金币 / 秒');
+  text(feature.querySelector('b'),order===2?formatChance(odds(top)):order===3?num(s.cards[top])+' 张':'+'+num(metric[top])+' 金币 / 秒');
   if(order===1)text(feature.querySelector('span'),'占总产出 '+percent(share(top)));
  }
  $('#noCards').hidden=!!ids.length;ledger.hidden=!ids.length;
@@ -975,8 +992,12 @@ function updateVault(){
   let row=vaultRows.get(i);
   if(!row){
    row=document.createElement('button');row.className='line';row.dataset.card=i;
-   row.innerHTML=`<span>${card(i)}<b>${name(i)}<small>${cards[i].special?'重生卡包':cards[i].level+' 级 · '+packs[cards[i].level-1].title}</small></b></span><span></span><span></span><span><b></b><small class="share"></small></span><span>${formatChance(probability(i))}</span>`;
+   row.innerHTML=`<span>${card(i)}<b>${name(i)}<small>${cards[i].special?(cards[i].r>=10||+scope.value===7?'高级重生卡包':'重生卡包'):cards[i].level+' 级 · '+packs[cards[i].level-1].title}</small></b></span><span></span><span></span><span><b></b><small class="share"></small></span><span>${formatChance(odds(i))}</span>`;
    vaultRows.set(i,row);
+  }
+  if(cards[i].special&&row.scope!==scope.value){
+   row.scope=scope.value;text(row.lastChild,formatChance(odds(i)));
+   text(row.querySelector('b small'),cards[i].r>=10||+scope.value===7?'高级重生卡包':'重生卡包');
   }
   if(cursor!==row)ledger.insertBefore(row,cursor);else cursor=cursor.nextElementSibling;
   const [qty,each,sum]=row.cellsCache??=[row.children[1],row.children[2],row.children[3]];
@@ -1156,13 +1177,17 @@ function renewalPlate(id,dusk){
  <path d="M24 24H756V576H24Z" stroke="#ffe3a34a" fill="none"/>`;
 }
 
-const spColors=['#e6e2d5','#93ddb0','#83d5ed','#87a6ff','#c6a0fa','#ffac67','#f97b75','#86ebe3','#ffa1ce','#ffdc78'];
-const seals=['初羽','罗盘','弦月','时砂','晶簇','王冠','绯莲','天仪','破晓','翼日'];
+const spColors=['#e6e2d5','#93ddb0','#83d5ed','#87a6ff','#c6a0fa','#ffac67','#f97b75','#86ebe3','#ffa1ce','#ffdc78','#a0faff','#c8aeff','#ff997c','#fff0ad'];
+const seals=['初羽','罗盘','弦月','时砂','晶簇','王冠','绯莲','天仪','破晓','翼日','霜华','星门','焚天','永恒'];
 function emblem(r,t,d){
  const mirrored=shape=>`<g>${shape}<g transform="scale(-1 1)">${shape}</g></g>`;
  const star=(x,y,n)=>sparkle(x,y,n,t);
  switch(r){
- case 10:return `<path d="M0 -71L15 -18 59 0 15 18 0 71 -15 18 -59 0Z"/><circle r="35" fill="none" stroke="${t}" stroke-width="6"/><path d="M0 -26L10 0 0 26 -10 0Z" fill="${d}"/>`;
+ case 11:return mirrored(`<path d="M-5 -68L-53 -36V47L-39 56V-29L-5 -52ZM-12 -38L-31 -24V50L-25 46V-20Z"/>`)+`<path d="M-59 65H59L34 54H-34Z"/>${star(0,0,3.8)}${star(0,37,1)}`;
+ case 12:return `<path d="M0 68Q-80 51 -47 -32Q-45 -8 -29 -5Q-39 -42 4 -78Q-5 -41 27 -21Q38 -13 38 -40Q88 37 0 68Z"/><path fill="${d}" d="M0 61Q-39 40 -22 8L-14 21L0 -23Q47 37 0 61Z"/>${star(0,32,1.8)}`;
+ case 13:return `${repeat(8,j=>`<g transform="rotate(${45*j})"><path d="M0 -80L12 -46 0 -29 -12 -46Z"/><path fill="${d}" d="M0 -67L5 -46 0 -38Z"/></g>`)}<path d="M-68 0Q0 -61 68 0Q0 61 -68 0Z" stroke="${d}" stroke-width="4"/><circle r="23" fill="${d}"/>${star(0,0,2.4)}`;
+ case 10:return repeat(6,j=>`<g transform="rotate(${j*60})"><path d="M0 -76L7 -55 0 -17 -7 -55ZM-5 -36L-24 -53 -19 -32 0 -18 19 -32 24 -53 5 -36Z"/></g>`)+star(0,0,2.3);
+ case 14:return `<path d="M0 -71L15 -18 59 0 15 18 0 71 -15 18 -59 0Z"/><circle r="35" fill="none" stroke="${t}" stroke-width="6"/><path d="M0 -26L10 0 0 26 -10 0Z" fill="${d}"/>`;
  case 0:return `<path d="M-48 61Q-25 34 -30 -4L-13 6 -25 -19Q-8 -55 54 -63L42 -25 18 -13 38 -14 16 15 -7 19 3 26Q-11 38 -31 39L-44 66Z"/><path d="M-36 45L33 -40 -18 31Z" fill="${d}"/>`;
  case 1:return `<circle r="52" fill="none" stroke="${t}" stroke-width="3"/>${repeat(4,k=>`<g transform="rotate(${90*k})"><path d="M0 -68L14 -13 0 0 -14 -13Z"/><path d="M0 -52L10 -14 0 -5Z" fill="${d}"/><path d="M16 -16L40 -40 25 -15Z"/></g>`)}<circle r="10" stroke="${d}" stroke-width="4"/>`;
  case 2:return `<path d="M2 -58A60 60 0 1 0 56 26A54 54 0 0 1 2 -58Z"/>${star(23,-22,2.6)}${star(51,-45,.9)}${star(2,7,.9)}`;
@@ -1176,8 +1201,8 @@ function emblem(r,t,d){
  }
 }
 function specialCard(i,cover=false){
- const {r,grade,mult}=cards[i],tone=cover?'#ffcd79':spColors[r],dark=cover?'#133e49':['#213543','#173e3a','#143551','#172755','#30244b','#4a2822','#511629','#0a3540','#402054','#271628'][r];
- const k=cover?9:r;
+ const {r,grade,mult}=cards[i],tone=cover&&r===9?'#ffcd79':spColors[r],dark=cover&&r===9?'#133e49':['#213543','#173e3a','#143551','#172755','#30244b','#4a2822','#511629','#0a3540','#402054','#271628','#084159','#32205b','#621430','#382045'][r];
+ const k=r;
  const uid=cover?'sealCover':'seal'+r;
  const foil=`url(#${uid}Foil)`,air=`url(#${uid}Air)`;
  const rays=repeat(48,j=>`<path transform="rotate(${j*7.5})" d="M0 -63v-${j%4?7:13}"/>`);
@@ -1193,44 +1218,52 @@ function specialCard(i,cover=false){
  <g transform="scale(.86)"><g class="sealCore mode${k}" style="animation-delay:-${k*.62}s" fill="${foil}">${emblem(k,tone,dark)}</g></g></g>
  <g class="foilLight" fill="#fff7dc">${repeat(4,j=>`<path transform="translate(${[37,158,29,170][j]} ${[72,65,161,154][j]})" d="M0 -6L1 -1L5 0L1 1L0 6L-1 1L-5 0L-1 -1Z"/>`)}</g>
  <path fill="${dark}" stroke="${tone}" d="M39 225L57 212H143L161 225L143 238H57Z"/>
- <g text-anchor="middle" font-weight="bold" fill="${foil}"><text x="100" y="41" font-size="${cover?20:29}" font-family="Georgia,SimSun">${cover?'重 生 卡 包':grade}</text>
+ <g text-anchor="middle" font-weight="bold" fill="${foil}"><text x="100" y="41" font-size="${cover?20:29}" font-family="Georgia,SimSun">${cover?(r===13?'高级重生卡包':'重 生 卡 包'):grade}</text>
  <text x="101" y="232" font-size="18" font-family="SimSun" letter-spacing="3">${cover?'重生':seals[k]}</text><text x="100" y="278" font-size="24" font-family="Georgia,SimSun">${cover?'叠 光':'× '+mult}</text></g></svg>`;
 }
 const coinText=cents=>cents>=100000?num(cents/100):fullNumber.format(Math.floor(cents/100))+(cents%100?'.'+String(cents%100).padStart(2,'0'):'');
 let shownSpecial=-1,spKey='';
+const highPage=()=>location.hash==='#rebirth-advanced';
 function renderSpecial(){
- buildSpecialGrid();
- const key=[s.specialDraws,s.rebirthCoins,s.autoSpecial,s.best,s.rebirths].join();if(key===spKey)return;spKey=key;
- const cost=specialCost(s),enough=Math.round(s.rebirthCoins*100)>=cost;
+ const high=highPage(),ids=high?advancedIds:standardIds,active=s.autoSpecial&&s.autoAdvanced===high;
+ buildSpecialGrid(ids);
+ const key=[high,active,notation,s.specialDraws,s.rebirthCoins,s.autoSpecial,s.best,s.rebirths].join();if(key===spKey)return;spKey=key;
+ const cost=specialCost(s,high),enough=Math.round(s.rebirthCoins*100)>=cost;
  $('#spPrice').textContent=coinText(cost)+' 重生币';$('#spDraw').disabled=!enough;
  const best=s.best*rebirthFactor(s.rebirths);
  $('#spBase').textContent=num(best)+' / 秒';$('#spIncome').textContent='+'+num(best*s.specialPower/100)+' / 秒';
- $('#spCount').textContent=num(s.specialDraws)+' 次';
+ $('#spCount').textContent=num(high?s.advancedDraws:s.specialDraws-s.advancedDraws)+' 次';
  const speed=Number(specialSpeed(s).toFixed(2))+' 次 / 秒';
- $('#spHint').textContent=s.rebirths<100?`重生 ${s.rebirths} / 100 次解锁`:(s.autoSpecial?(enough?'抽取中 · ':'等待重生币 · '):'当前速度 · ')+speed;
- $('#spAuto').disabled=s.rebirths<100;$('#spAuto').setAttribute('aria-checked',s.autoSpecial);
+ $('#spHint').textContent=s.rebirths<100?`重生 ${s.rebirths} / 100 次解锁`:(active?(enough?'抽取中 · ':'等待重生币 · '):s.autoSpecial?(high?'普通包自动中 · ':'高级包自动中 · '):'当前速度 · ')+speed;
+ $('#spAuto').disabled=s.rebirths<100;$('#spAuto').setAttribute('aria-checked',active);
  if(shownSpecial===s.specialDraws)return;
- const i=s.lastSpecial,art=$('#spArt');
- if(art.dataset.id!==String(i)){art.dataset.id=i;art.innerHTML=i<0?specialCard(special.indices[9],true):card(i)}
- $('#spResult').textContent=i<0?'每包一张 · N 至 GR':`最近获得　${name(i)}　×${cards[i].mult}`;
+ const i=high?s.lastAdvanced:s.lastSpecial,art=$('#spArt');
+ if(art.dataset.id!==String(i)){art.dataset.id=i;art.innerHTML=i<0?specialCard(ids[9],true):card(i)}
+ $('#spResult').textContent=i<0?(high?'每包一张 · UR 至 SSP':'每包一张 · N 至 GR'):`最近获得　${name(i)}　×${cards[i].mult}`;
  if(shownSpecial>=0&&!reduce.matches&&!s.autoSpecial)art.animate([{transform:'translateY(12px) rotateY(-85deg)',opacity:.2},{transform:'none',opacity:1}],{duration:350,easing:'ease-out'});
  shownSpecial=s.specialDraws;
- $('#spOwned').textContent='已收集 '+special.indices.filter(i=>s.cards[i]).length+' / 10 种';
- special.indices.forEach(i=>{const el=$('#spN'+i);text(el,s.cards[i]?'持有 '+num(s.cards[i])+' 张':'未收集');el.parentElement.classList.toggle('collected',!!s.cards[i])});
+ $('#spOwned').textContent='已收集 '+ids.filter(i=>s.cards[i]).length+' / 10 种';
+ ids.forEach(i=>{const el=$('#spN'+i);text(el,s.cards[i]?'持有 '+num(s.cards[i])+' 张':'未收集');el.parentElement.classList.toggle('collected',!!s.cards[i])});
 }
-function buildSpecialGrid(){if($('#spGrid').childElementCount)return;$('#spGrid').innerHTML=special.indices.map(i=>`<button data-card="${i}">${card(i)}<b>${cards[i].grade} · ${seals[cards[i].r]}</b><span>${formatChance(cards[i].chance)}　×${cards[i].mult}</span><small id="spN${i}"></small></button>`).join('')}
+function buildSpecialGrid(ids){if($('#spGrid').childElementCount)return;$('#spGrid').innerHTML=ids.map((i,j)=>`<button data-card="${i}">${card(i)}<b>${cards[i].grade} · ${seals[cards[i].r]}</b><span>${formatChance(special.weights[j]/100)}　×${cards[i].mult}</span><small id="spN${i}"></small></button>`).join('')}
 $('#spGrid').onclick=e=>{const el=e.target.closest('[data-card]');if(el){selected=+el.dataset.card;modal(4)}};
-$('#spAuto').onclick=()=>sync('autoSpecial');$('#spDraw').onclick=()=>sync('specialDraw');
+$('#spAuto').onclick=()=>sync(highPage()?'autoAdvanced':'autoSpecial');$('#spDraw').onclick=()=>sync(highPage()?'advancedDraw':'specialDraw');
+$('#rbAdvanced').onclick=()=>location.hash='rebirth-advanced';
 $('#rbHome').onclick=()=>location.hash='rebirth';$('#rbPacks').onclick=()=>location.hash='rebirth-pack';
 
 let rbKey='',rbPage;
 function renderRebirth(){
- const opened=location.hash==='#rebirth-pack';
- if(rbPage!==opened){rbPage=opened;rbKey='';
+ const high=highPage(),opened=high||location.hash==='#rebirth-pack';
+ if(rbPage!==location.hash){rbPage=location.hash;rbKey=spKey='';shownSpecial=-1;
+ $('#spGrid').replaceChildren();delete $('#spArt').dataset.id;
+ $('#rbAdvanced').setAttribute('aria-pressed',high);
+ $('#specialPage').classList.toggle('advanced',high);
+ $('.spInfo h2').textContent=high?'高级重生卡包':'重生卡包';
+ $('.spInfo p').textContent=(high?'每抽涨价 1,000 重生币，与普通包独立计价。':'每抽涨价 0.01 重生币。')+'每包一张，无变体。产出随最强非重生卡提升。';
  const scenery=$(opened?'.spStage .shore':'.rbPrint>svg');
  if(!scenery.firstChild)scenery.innerHTML=renewalPlate(opened?'afterglow':'renew',opened);
  $('.rbLayout').hidden=opened;$('#specialPage').hidden=!opened;
- $('#rbHome').setAttribute('aria-pressed',!opened);$('#rbPacks').setAttribute('aria-pressed',opened);
+ $('#rbHome').setAttribute('aria-pressed',!opened);$('#rbPacks').setAttribute('aria-pressed',opened&&!high);
  }
  if(opened)renderSpecial();
  const n=s.rebirths,cost=rebirthCost(n),ready=s.gold>=cost;
@@ -1322,7 +1355,7 @@ let current=sets[0];
 const albumOpen=()=>location.hash==='#album';
 
 function route(initial=false){
- const rb=['#rebirth','#rebirth-pack'].includes(location.hash),open=albumOpen(),vault=location.hash==='#vault';
+ const rb=['#rebirth','#rebirth-pack','#rebirth-advanced'].includes(location.hash),open=albumOpen(),vault=location.hash==='#vault';
  $('dialog').close();$('#rebirth').hidden=!rb;$('main').hidden=open||vault||rb;$('#album').hidden=!open;$('#vault').hidden=!vault;
  document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',i===(rb?3:vault?2:+open)));
  document.title='叠光 · '+(rb?'重生':vault?'卡牌库':open?'卡牌图鉴':'抽卡');
@@ -1390,12 +1423,12 @@ function turnPrint(step){
  selected=list[(list.indexOf(selected)+step+list.length)%list.length];modal(4);
 }
 function showPrint(){
- const c=cards[selected],p=c.special?special:packs[c.level-1],len=c.special?10:p.rates.length;
+ const c=cards[selected],p=c.special?special:packs[c.level-1],len=c.special?special.indices.length:p.rates.length;
  const old=document.activeElement?.id;
  $('#inside').innerHTML=`<div class="folio" data-volume="${c.level}"><div class="proof"><div>${card(selected)}</div><footer><button id="prevPrint" aria-label="上一张">←</button><b>${String(c.r+1).padStart(2,'0')}　/　${String(len).padStart(2,'0')}</b><button id="nextPrint" aria-label="下一张">→</button></footer></div>
  <section><h3>${stamp(c.special?packs.length:c.level-1)}${c.special?'重生 · '+seals[c.r]:c.level+' 级卡包 · '+p.title}</h3>
  ${c.special?'':`<div class="editions">${variants.map((v,k)=>`<button id="foil${k}" aria-pressed="${k===c.v}" data-foil="${k}">${v}</button>`).join('')}</div>`}
- <dl><dt>单张产出</dt><dd>+<span id="singleRate"></span> 金币 / 秒</dd><dt>产出倍率</dt><dd>×${c.special?c.mult:[1,2.5,10,40][c.v]}</dd><dt>单卡概率</dt><dd>${formatChance(probability(selected))}</dd><dt>持有数量</dt><dd id="amount"></dd></dl>
+ <dl><dt>单张产出</dt><dd>+<span id="singleRate"></span> 金币 / 秒</dd><dt>产出倍率</dt><dd>×${c.special?c.mult:[1,2.5,10,40][c.v]}</dd>${c.special?[standardIds,advancedIds].map((ids,j)=>ids.includes(selected)?`<dt>${j?'高级包':'普通包'}概率</dt><dd>${formatChance(special.weights[ids.indexOf(selected)]/100)}</dd>`:'').join(''):`<dt>单卡概率</dt><dd>${formatChance(probability(selected))}</dd>`}<dt>持有数量</dt><dd id="amount"></dd></dl>
  <strong id="printSum"></strong><div class="printLabel">合计产出占比<b id="printShare"></b></div><progress id="printBar" max="100" aria-label="合计产出占比"></progress></section></div>`;
  refreshPrint();$('#prevPrint').onclick=()=>turnPrint(-1);$('#nextPrint').onclick=()=>turnPrint(1);
  for(const el of document.querySelectorAll('[data-foil]'))el.onclick=()=>{selected=p.indices[c.r+len*Number(el.dataset.foil)];modal(4)};
@@ -1883,7 +1916,14 @@ function wash(c,w,shape,tint){const g=c.createLinearGradient(0,0,w,0);g.addColor
   check(Array.isArray(a.levels)&&a.levels.length===4&&a.levels.every((n,i)=>count(n)&&n<=[100,450,1000,240][i]));
   const pile=x=>Array.isArray(x)&&x.length<=cards.length&&x.every(count);
   check(pile(a.cards)&&a.cards.length===file.cardCount&&a.cards.length>=142);
-  check(a.lastSpecial===-1||(count(a.lastSpecial)&&cards[a.lastSpecial]?.special));
+  check(a.lastSpecial===-1||(count(a.lastSpecial)&&standardIds.includes(a.lastSpecial)));
+  if(a.cards.length>142){
+   const sum=ids=>ids.reduce((n,i)=>n+a.cards[i],0);
+   check(a.cards.length===cards.length&&count(a.advancedDraws)&&typeof a.autoAdvanced==='boolean');
+   check(a.advancedDraws>=sum(advancedIds.slice(6))&&a.advancedDraws<=sum(advancedIds));
+   check(a.advancedDraws?advancedIds.includes(a.lastAdvanced)&&a.cards[a.lastAdvanced]>0:a.lastAdvanced===-1);
+   v.advancedDraws=a.advancedDraws;v.lastAdvanced=a.lastAdvanced;v.autoAdvanced=a.autoAdvanced;
+  }
   for(const k of ['auto','autoSpecial','autoRebirth'])check(typeof a[k]==='boolean');
   check((!a.auto||a.levels[2])&&(!a.autoSpecial||a.rebirths>=100)&&(!a.autoRebirth||a.rebirths>=10));
   for(const k of ['gold','pack','packs','levels','cards','rebirths','rebirthCoins','auto','autoSpecial','autoRebirth','lastSpecial'])v[k]=a[k];
