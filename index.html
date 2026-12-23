@@ -146,11 +146,20 @@ aside{padding:12px}
 <path fill="#fff8da" d="M49 12L50.5 17L55 18.5L50.5 20L49 25L47.5 20L43 18.5L47.5 17Z"/></svg>
 </span>叠光</div><nav><button class="active">抽卡</button><button>卡牌图鉴</button><button>卡牌库</button><button>重生</button><button>抽卡记录</button></nav><div class="wallet"><i class="coin"></i><strong id="money">1,000</strong><span id="income">+0 / 秒</span></div><button id="sound" title="音效"></button></header>
 <section id="rebirth" hidden>
- <div class="albumHead"><div id="rbTabs"><button id="rbHome" aria-pressed="true">重生</button><button id="rbPacks" aria-pressed="false">重生卡包</button><button id="rbAdvanced" aria-pressed="false">高级重生卡包</button></div><span>重生币　<b id="rbCoins"></b></span></div>
+ <div class="albumHead"><div id="rbTabs"><button id="rbHome" aria-pressed="true">重生</button><button id="rbPacks" aria-pressed="false">重生卡包</button><button id="rbAdvanced" aria-pressed="false">高级重生卡包</button><button id="rbUpgrades" aria-pressed="false">重生升级</button></div><span>重生币　<b id="rbCoins"></b></span></div>
+ <div id="pointPanel" hidden>
+  <article class="rbUpgrade">
+   <h2>重生点生产 <small id="pointLevel"></small></h2>
+   <div class="pointFlow"><b id="pointNow"></b><span>→</span><b id="pointNext"></b></div>
+   <div class="pointFoot"><span id="pointCost"></span><button id="pointBuy" disabled>未解锁</button></div>
+   <progress id="pointProgress" max="1" aria-label="重生升级进度"></progress>
+   <div class="pointTrack"><b id="pointPct"></b><span id="pointHint"></span></div>
+  </article>
+ </div>
  <div class="rbLayout">
   <div class="rbPrint"><svg viewBox="0 0 780 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><div>已重生<strong id="rbCount"></strong>次</div>
   </div>
-  <section class="rbPanel">
+  <section class="rbPanel" id="rebirthPanel">
    <h2 id="rbNext"></h2>
    <div class="rbRow">金币产出倍率<b id="rbBoost"></b></div>
    <div class="rbRow">本次获得<b id="rbReward"></b></div>
@@ -596,6 +605,20 @@ body[data-pack="7"] .heading button{color:#e1d6c6;border-color:#deb56d55}body[da
 @media(max-width:680px){.table .heading button{width:14%;padding-inline:0;font-size:clamp(12px,3.8vw,17px)}#levels{grid-template-columns:repeat(8,minmax(0,1fr))}}
 
 @media(min-width:951px) and (max-width:1040px){.table .heading button .stamp{display:none}.table .heading button{padding-inline:1.28cqw}}
+
+@media(max-width:1050px){#rebirth .albumHead{flex-wrap:wrap;gap:8px}#rbTabs{width:100%;gap:clamp(10px,2vw,20px)}#rbTabs button{white-space:nowrap;font-size:clamp(14px,3.8vw,23px)}#rebirth .albumHead>span{margin-left:auto}}
+@media(max-width:395px){#rbTabs{gap:4px}#rbTabs button{font-size:clamp(13px,3.7vw,15px)}}
+
+#rebirth .rbLayout[hidden],#pointPanel[hidden]{display:none}
+#pointPanel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:22px 0}
+.rbUpgrade{border:1px solid #18344833;border-top:2px solid #19364a;background:#fffdf8;padding:17px 19px 14px;border-radius:3px;color:#183348;font-variant-numeric:tabular-nums}
+.rbUpgrade h2,.pointFoot,.pointTrack,.pointFlow{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.rbUpgrade h2{margin:0;font:700 19px STZhongsong,SimSun,serif}.rbUpgrade h2 small{font:700 16px Georgia;color:#ad4229}
+.pointFlow{justify-content:flex-start;gap:12px;margin:13px 0 16px;font-size:14px;flex-wrap:wrap}.pointFlow span{color:#8f948f}.pointFlow b:last-child{color:#08725c}
+.pointFoot{font-size:15px;font-weight:650}.pointFoot button{font-size:14px;font-weight:bold;background:#b63c22;color:white;padding:8px 14px;border-radius:4px;min-width:100px}.pointFoot button:disabled{background:#e5e8e5;color:#59646b;cursor:not-allowed}.pointFoot button:enabled:hover{background:#982d19}
+.rbUpgrade progress{display:block;width:100%;height:4px;margin:14px 0 7px;accent-color:#ba3d23}.pointTrack{font-size:12px;color:#596970}.pointTrack b{font-weight:500}
+@media(max-width:1050px){#pointPanel{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){#pointPanel{grid-template-columns:1fr;margin:14px 0}.rbUpgrade{padding:14px}.pointFlow{margin:10px 0 12px}}
 </style>
 <section id="album" hidden><div class="albumHead"><h1>卡牌图鉴</h1><span id="total"></span></div><div class="shelf"><div id="levels"></div><section><div class="filters"><div id="owned"></div><select id="edition" aria-label="变体筛选"><option value="-1">全部版本</option></select></div><div id="proofIndex"></div><div id="entries"></div></section></div></section>
 <main>
@@ -653,11 +676,13 @@ const specialDelay=s=>1000/specialSpeed(s);
 const specialCost=(s,high=false)=>high?100000*(1+s.advancedDraws):100+s.specialDraws-s.advancedDraws;
 const value=i=>cards[i].rate;
 const rebirthLimit=10000;
+const pointPrice=s=>10**(16+s.pointLevel);
+const pointRate=s=>s.rebirths>=rebirthLimit?s.pointLevel*s.rebirths:0;
 const rebirthFactor=n=>(1+n)**.5;
 const rebirthCost=n=>(1+n)*1e8;
-if(typeof module!=='undefined')module.exports={rebirthLimit,advancedIds,special,specialCost,specialDelay,packs,cards,value,rebirthFactor,rebirthCost};
+if(typeof module!=='undefined')module.exports={pointRate,pointPrice,rebirthLimit,advancedIds,special,specialCost,specialDelay,packs,cards,value,rebirthFactor,rebirthCost};
 
-const fresh=()=>({gold:1000,specialDraws:0,advancedDraws:0,lastAdvanced:-1,autoAdvanced:false,autoSpecial:false,nextSpecial:0,specialReady:0,best:0,specialPower:0,lastSpecial:-1,rebirths:0,rebirthCoins:0,autoRebirth:false,time:Date.now(),levels:[0,0,0,0],pack:1,cards:Array(cards.length).fill(0),auto:false,next:0,ready:0,packs:0,log:[]});
+const fresh=()=>({gold:1000,pointLevel:0,specialDraws:0,advancedDraws:0,lastAdvanced:-1,autoAdvanced:false,autoSpecial:false,nextSpecial:0,specialReady:0,best:0,specialPower:0,lastSpecial:-1,rebirths:0,rebirthCoins:0,autoRebirth:false,time:Date.now(),levels:[0,0,0,0],pack:1,cards:Array(cards.length).fill(0),auto:false,next:0,ready:0,packs:0,log:[]});
 const price=(s,i)=>[1000,2000,10000,1e6][i]*[2,5,2,20][i]**s.levels[i];
 const delay=s=>Math.max(10,1000*.95**s.levels[0]);
 const rates=new WeakMap();
@@ -679,7 +704,7 @@ function drawSpecial(s,auto,high=false){
 }
 function migrate(s){
  rates.delete(s);while(s.cards.length<cards.length)s.cards.push(0);
- s.rebirths??=0;s.rebirthCoins??=0;s.autoRebirth??=false;
+ s.rebirths??=0;s.pointLevel??=0;s.rebirthCoins??=0;s.autoRebirth??=false;
  if(s.rebirths>=rebirthLimit){s.rebirths=rebirthLimit;s.autoRebirth=false}
  s.autoSpecial??=false;s.nextSpecial??=0;s.specialReady??=0;s.lastSpecial??=-1;
  s.advancedDraws??=0;s.lastAdvanced??=-1;s.autoAdvanced??=false;
@@ -720,6 +745,10 @@ function draw(s,auto){
 }
 function earn(s,t){
  let seconds=(t-s.time)/1000;
+ if(s.pointLevel&&seconds>0){
+  const cents=seconds*pointRate(s)*100+(s.pointCarry||0),whole=Math.floor(cents+1e-7);
+  s.pointCarry=cents-whole;s.rebirthCoins=(Math.round(s.rebirthCoins*100)+whole)/100;
+ }
  if(s.autoRebirth&&s.rebirths>=10){
   // Settle each purchase at the instant it becomes affordable, before the next draw.
   while(s.rebirths<rebirthLimit){
@@ -737,7 +766,17 @@ function tick(s,t){
  if(s.autoSpecial&&s.rebirths>=100){
   while(s.nextSpecial<=t){
    if(!s.autoRebirth&&Math.round(s.rebirthCoins*100)<specialCost(s,s.autoAdvanced)){
+    const gain=pointRate(s);
+    if(gain){
+     const due=s.time+(specialCost(s,s.autoAdvanced)-Math.round(s.rebirthCoins*100)-(s.pointCarry||0))*10/gain;
+     const interval=specialDelay(s);
+     if(due>s.nextSpecial+0.001){
+      const skip=Math.ceil((due-s.nextSpecial-0.001)/interval);
+      s.nextSpecial+=Math.min(skip,Math.floor((t-s.nextSpecial)/interval)+1)*interval;continue;
+     }
+    }else{
     const interval=specialDelay(s);s.nextSpecial+=(Math.floor((t-s.nextSpecial)/interval)+1)*interval;break;
+    }
    }
    tickGold(s,s.nextSpecial);
    drawSpecial(s,true,s.autoAdvanced);s.nextSpecial+=specialDelay(s);
@@ -762,6 +801,11 @@ function tickGold(s,t){
  earn(s,t);
 }
 function act(s,op){
+ if(op==='pointUpgrade'){
+  if(s.rebirths<rebirthLimit)return '重生 10,000 次后解锁';
+  const fee=pointPrice(s);if(!Number.isFinite(fee)||s.gold<fee)return '金币不足';
+  s.gold-=fee;s.pointLevel++;return;
+ }
  if(op==='advancedDraw')return drawSpecial(s,false,true);
  if(op==='specialDraw')return drawSpecial(s,false);
  if(op==='autoSpecial'||op==='autoAdvanced'){
@@ -1276,12 +1320,27 @@ function renderSpecial(){
 function buildSpecialGrid(ids){if($('#spGrid').childElementCount)return;$('#spGrid').innerHTML=ids.map((i,j)=>`<button data-card="${i}">${card(i)}<b>${cards[i].grade} · ${seals[cards[i].r]}</b><span>${formatChance(special.weights[j]/100)}　×${cards[i].mult}</span><small id="spN${i}"></small></button>`).join('')}
 $('#spGrid').onclick=e=>{const el=e.target.closest('[data-card]');if(el){selected=+el.dataset.card;modal(4)}};
 $('#spAuto').onclick=()=>sync(highPage()?'autoAdvanced':'autoSpecial');$('#spDraw').onclick=()=>sync(highPage()?'advancedDraw':'specialDraw');
+$('#rbUpgrades').onclick=()=>location.hash='rebirth-upgrades';
+$('#pointBuy').onclick=()=>sync('pointUpgrade');
+function renderPoints(){
+ const cost=pointPrice(s),open=s.rebirths>=rebirthLimit,ready=open&&s.gold>=cost;
+ const progress=open?Math.min(1,s.gold/cost):s.rebirths/rebirthLimit;
+ text($('#pointLevel'),'Lv. '+s.pointLevel);
+ text($('#pointNow'),'+'+num(pointRate(s))+' 点 / 秒');
+ text($('#pointNext'),'+'+num((s.pointLevel+1)*rebirthLimit)+' 点 / 秒');
+ text($('#pointCost'),num(cost)+' 金币');
+ $('#pointProgress').value=progress;
+ text($('#pointPct'),open?Math.floor(progress*1000)/10+'%':fullNumber.format(s.rebirths)+' / 10,000 次');
+ text($('#pointHint'),!open?'重生满 1 万次解锁':ready?'金币已足够':'还差 '+num(Math.ceil(cost-s.gold))+' 金币');
+ const btn=$('#pointBuy');btn.disabled=!ready;
+ text(btn,!open?'未解锁':'升级至 Lv. '+(s.pointLevel+1));
+}
 $('#rbAdvanced').onclick=()=>location.hash='rebirth-advanced';
 $('#rbHome').onclick=()=>location.hash='rebirth';$('#rbPacks').onclick=()=>location.hash='rebirth-pack';
 
 let rbKey='',rbPage;
 function renderRebirth(){
- const high=highPage(),opened=high||location.hash==='#rebirth-pack';
+ const upgradesOpen=location.hash==='#rebirth-upgrades',high=highPage(),opened=high||location.hash==='#rebirth-pack';
  if(rbPage!==location.hash){rbPage=location.hash;rbKey=spKey='';shownSpecial=-1;
  $('#spGrid').replaceChildren();delete $('#spArt').dataset.id;
  $('#rbAdvanced').setAttribute('aria-pressed',high);
@@ -1289,15 +1348,18 @@ function renderRebirth(){
  $('.spInfo h2').textContent=high?'高级重生卡包':'重生卡包';
  $('.spInfo p').textContent=(high?'每抽涨价 1,000 重生币，与普通包独立计价。':'每抽涨价 0.01 重生币。')+'每包一张，无变体。产出随最强非重生卡提升。';
  const scenery=$(opened?'.spStage .shore':'.rbPrint>svg');
- if(!scenery.firstChild)scenery.innerHTML=renewalPlate(opened?'afterglow':'renew',opened);
- $('.rbLayout').hidden=opened;$('#specialPage').hidden=!opened;
- $('#rbHome').setAttribute('aria-pressed',!opened);$('#rbPacks').setAttribute('aria-pressed',opened&&!high);
+ if(!upgradesOpen&&!scenery.firstChild)scenery.innerHTML=renewalPlate(opened?'afterglow':'renew',opened);
+ $('.rbLayout').hidden=opened||upgradesOpen;$('#specialPage').hidden=!opened;
+ $('#rebirthPanel').hidden=upgradesOpen;$('#pointPanel').hidden=!upgradesOpen;
+ $('#rbUpgrades').setAttribute('aria-pressed',upgradesOpen);
+ $('#rbHome').setAttribute('aria-pressed',!opened&&!upgradesOpen);$('#rbPacks').setAttribute('aria-pressed',opened&&!high);
  }
  if(opened)renderSpecial();
  const n=s.rebirths,capped=n>=rebirthLimit,cost=rebirthCost(n),ready=!capped&&s.gold>=cost;
  const factor=k=>'×'+num(rebirthFactor(k));
  text($('#rbCoins'),coinText(Math.round(s.rebirthCoins*100))+' 枚');
  if(opened)return;
+ if(upgradesOpen){renderPoints();return}
  const progress=capped?1:Math.min(1,s.gold/cost);
  const meter=$('#rbProgress');if(meter.value!==progress)meter.value=progress;
  text($('#rbPercent'),(ready?100:Math.floor(progress*1000)/10)+'%');
@@ -1390,7 +1452,7 @@ let current=sets[0];
 const albumOpen=()=>location.hash==='#album';
 
 function route(initial=false){
- const rb=['#rebirth','#rebirth-pack','#rebirth-advanced'].includes(location.hash),open=albumOpen(),vault=location.hash==='#vault';
+ const rb=['#rebirth','#rebirth-pack','#rebirth-advanced','#rebirth-upgrades'].includes(location.hash),open=albumOpen(),vault=location.hash==='#vault';
  $('dialog').close();$('#rebirth').hidden=!rb;$('main').hidden=open||vault||rb;$('#album').hidden=!open;$('#vault').hidden=!vault;
  document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',i===(rb?3:vault?2:+open)));
  document.title='叠光 · '+(rb?'重生':vault?'卡牌库':open?'卡牌图鉴':'抽卡');
@@ -2006,6 +2068,9 @@ function paintImperial(c,w,h){
   check(file.game==='叠光'&&file.version===1&&count(file.savedAt)&&file.savedAt<8640000000000000);
   const a=file.progress,v=fresh();check(amount(a.gold)&&amount(a.rebirthCoins)&&count(a.packs)&&count(a.rebirths)&&count(a.pack)&&!!packs[a.pack-1]);
   check(Array.isArray(a.levels)&&a.levels.length===4&&a.levels.every((n,i)=>count(n)&&n<=[100,450,1000,240][i]));
+  v.pointLevel=a.pointLevel??0;
+  check(count(v.pointLevel)&&v.pointLevel<=293&&(!v.pointLevel||a.rebirths>=rebirthLimit));
+  v.pointCarry=a.pointCarry??0;check(Number.isFinite(v.pointCarry)&&Math.abs(v.pointCarry)<1);
   const pile=x=>Array.isArray(x)&&x.length<=cards.length&&x.every(count);
   check(pile(a.cards)&&a.cards.length===file.cardCount&&a.cards.length>=142);
   check(a.lastSpecial===-1||(count(a.lastSpecial)&&standardIds.includes(a.lastSpecial)));
@@ -2024,7 +2089,7 @@ function paintImperial(c,w,h){
   migrate(v);check(amount(rate(v)));return {v,date:new Date(file.savedAt).toLocaleString('zh-CN',{hour12:false})};
  }
  function snapshot(){tick(offline,Date.now());return JSON.stringify({game:'叠光',version:1,savedAt:Date.now(),cardCount:cards.length,progress:offline})}
- function summary(v){return `<dl>${[['金币',num(v.gold)],['累计开包',num(v.packs)+' 包'],['拥有卡牌',num(v.cards.reduce((x,y)=>x+y,0))+' 张'],['重生',num(v.rebirths)+' 次'],['重生币',num(v.rebirthCoins)+' 枚']].map(([label,n])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>`}
+ function summary(v){return `<dl>${[['金币',num(v.gold)],['累计开包',num(v.packs)+' 包'],['拥有卡牌',num(v.cards.reduce((x,y)=>x+y,0))+' 张'],['重生',num(v.rebirths)+' 次'],['重生币',num(v.rebirthCoins)+' 枚'],['重生点生产','Lv. '+v.pointLevel]].map(([label,n])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>`}
  function report(msg){const p=$('#saveStatus');if(p)p.textContent=msg}
  function preview(raw,restore=false){
   let parsed;try{parsed=validate(raw)}catch{return report('无法读取：请选择完整的《叠光》存档，或检查存档版本。当前进度未变。')}
