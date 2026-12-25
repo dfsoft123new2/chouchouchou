@@ -745,8 +745,9 @@ function appendEdition(p,v){
  });
 }
 packs.forEach(p=>appendEdition(p,4));
+const enhancedCostFactor=1e20;
 const enhancedPacks=packs.map(p=>{
- const enhanced={...p,enhanced:true,cost:p.cost*1e24,rates:p.rates.map(n=>n*1e8),indices:[]};
+ const enhanced={...p,enhanced:true,cost:p.cost*enhancedCostFactor,rates:p.rates.map(n=>n*1e8),indices:[]};
  foilMultipliers.forEach((_,v)=>appendEdition(enhanced,v));return enhanced;
 });
 const packFor=(level,enhanced=false)=>(enhanced?enhancedPacks:packs)[level-1];
@@ -762,9 +763,9 @@ const goldMultiplier=(s,extra=0)=>2**((s.goldLevel??0)+extra);
 const drawMultiplier=s=>1+s.packs**0.1;
 const incomeFactor=(s,n=s.rebirths)=>rebirthFactor(n,s.boostLevel)*goldMultiplier(s)*(s.drawBoost?drawMultiplier(s):1);
 const autoInterval=(s,manual)=>s.speedSync?manual:Math.max(10,10000/Math.max(1,s.levels[2]));
-const extraFee=(s,i)=>[1e16*100**s.capLevel,1e17*50**s.extraLevel,1e18,10**(20+2*(s.boostLevel??0)),10**(20+4*(s.multiplierLevel??0)),10**(20+4*(s.goldLevel??0)),1e24,10**(24+4*(s.coinLevel??0)),1e24,1e28,1e30][i];
+const extraFee=(s,i)=>[1e16*100**s.capLevel,1e17*50**s.extraLevel,1e18,10**(20+2*(s.boostLevel??0)),10**(20+4*(s.multiplierLevel??0)),10**(20+4*(s.goldLevel??0)),1e24,10**(24+4*(s.coinLevel??0)),1e24,1e28,1e29][i];
 const pointPrice=s=>10**(16+s.pointLevel);
-const coinMultiplier=(s,extra=0)=>1+(s.coinLevel??0)+extra;
+const coinMultiplier=(s,extra=0)=>2**((s.coinLevel??0)+extra);
 const pointRate=(s,extra=0)=>s.rebirths>=rebirthLimit?(s.pointLevel+extra)*s.rebirths*coinMultiplier(s):0;
 const rebirthExponent=(level=0)=>(5+level)/10;
 const rebirthFactor=(n,level=0)=>(1+n)**rebirthExponent(level);
@@ -1584,12 +1585,12 @@ function renderPoints(){
   const can=open&&s.gold>=fee&&!done,ratio=done?1:open?Math.min(1,s.gold/fee):progress;
   text(node('small'),once?done?'已启用':'一次性':'Lv. '+lv);
   const flow=node('.pointFlow');
-  if(i===9||i===10){text(flow.firstElementChild,i===9?'概率 1/100000':'包价 ×'+num(1e24));text(flow.lastElementChild,'产出 ×'+num(i===9?200:1e8))}
+  if(i===9||i===10){text(flow.firstElementChild,i===9?'概率 1/100000':'包价 ×'+num(enhancedCostFactor));text(flow.lastElementChild,'产出 ×'+num(i===9?200:1e8))}
   else if(i===8){text(flow.firstElementChild,'累计 '+num(s.packs)+' 包');text(flow.lastElementChild,'金币 ×'+num(drawMultiplier(s)))}
   else if(i===6){flow.firstElementChild.textContent='自动抽卡间隔';flow.lastElementChild.textContent='跟随抽取速度'}
   else if(i===2){if(!flow.dataset.done){flow.innerHTML='<b>余额达标，自动升级且不扣金币</b>';flow.dataset.done='1'}}
   else{
-   const val=x=>i===7?'×'+coinMultiplier(s,x):i===5?'×'+num(goldMultiplier(s,x)):i===4?'×'+(packMultiplier(s)+x):i===3?rebirthExponent(lv+x).toFixed(1):i===0?num(capOf(s)+x*rebirthLimit)+' 次':packSize(s,x)+' 张 / 包';
+   const val=x=>i===7?'×'+num(coinMultiplier(s,x)):i===5?'×'+num(goldMultiplier(s,x)):i===4?'×'+(packMultiplier(s)+x):i===3?rebirthExponent(lv+x).toFixed(1):i===0?num(capOf(s)+x*rebirthLimit)+' 次':packSize(s,x)+' 张 / 包';
    text(flow.firstElementChild,val(0));text(flow.lastElementChild,val(1));
   }
   text(node('.pointFoot span'),done?'永久生效':num(fee)+' 金币');
@@ -2443,7 +2444,7 @@ function paintImperial(c,w,h){
   migrate(v);check(amount(rate(v)));return {v,date:new Date(file.savedAt).toLocaleString('zh-CN',{hour12:false})};
  }
  function snapshot(){tick(offline,Date.now());return JSON.stringify({game:'叠光',version:1,savedAt:Date.now(),cardCount:cards.length,progress:offline})}
- function summary(v){return `<dl>${[['金币',num(v.gold)],['累计开包',num(v.packs)+' 包'],['拥有卡牌',num(v.cards.reduce((x,y)=>x+y,0))+' 张'],['重生',num(v.rebirths)+' 次'],['重生币',num(v.rebirthCoins)+' 枚'],['重生币产出','Lv. '+v.pointLevel],['重生上限',num(capOf(v))+' 次'],['每包额外卡数','+'+v.extraLevel+' 张'],['自动工坊',v.freeShop?'已解锁':'未解锁'],['重生增益指数','Lv. '+v.boostLevel],['每包卡数倍率','×'+packMultiplier(v)],['金币产出翻倍','×'+num(goldMultiplier(v))],['自动抽卡同步',v.speedSync?'已启用':'未解锁'],['重生币获取倍率','×'+coinMultiplier(v)],['开包金币增益',v.drawBoost?'×'+num(drawMultiplier(v)):'未解锁'],['超凡变体',v.transcendent?'已解锁':'未解锁'],['加强卡包',v.enhancedUnlocked?'已解锁':'未解锁']].map(([label,n])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>`}
+ function summary(v){return `<dl>${[['金币',num(v.gold)],['累计开包',num(v.packs)+' 包'],['拥有卡牌',num(v.cards.reduce((x,y)=>x+y,0))+' 张'],['重生',num(v.rebirths)+' 次'],['重生币',num(v.rebirthCoins)+' 枚'],['重生币产出','Lv. '+v.pointLevel],['重生上限',num(capOf(v))+' 次'],['每包额外卡数','+'+v.extraLevel+' 张'],['自动工坊',v.freeShop?'已解锁':'未解锁'],['重生增益指数','Lv. '+v.boostLevel],['每包卡数倍率','×'+packMultiplier(v)],['金币产出翻倍','×'+num(goldMultiplier(v))],['自动抽卡同步',v.speedSync?'已启用':'未解锁'],['重生币获取倍率','×'+num(coinMultiplier(v))],['开包金币增益',v.drawBoost?'×'+num(drawMultiplier(v)):'未解锁'],['超凡变体',v.transcendent?'已解锁':'未解锁'],['加强卡包',v.enhancedUnlocked?'已解锁':'未解锁']].map(([label,n])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>`}
  function report(msg){const p=$('#saveStatus');if(p)p.textContent=msg}
  function preview(raw,restore=false){
   let parsed;try{parsed=validate(raw)}catch{return report('无法读取：请选择完整的《叠光》存档，或检查存档版本。当前进度未变。')}
