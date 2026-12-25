@@ -149,7 +149,7 @@ aside{padding:12px}
  <div class="albumHead"><div id="rbTabs"><button id="rbHome" aria-pressed="true">重生</button><button id="rbPacks" aria-pressed="false">重生卡包</button><button id="rbAdvanced" aria-pressed="false">高级重生卡包</button><button id="rbUpgrades" aria-pressed="false">重生升级</button></div><span>重生币　<b id="rbCoins"></b></span></div>
  <div id="pointPanel" hidden>
   <article class="rbUpgrade">
-   <h2>重生点生产 <small id="pointLevel"></small></h2>
+   <h2>重生币产出 <small id="pointLevel"></small></h2>
    <div class="pointFlow"><b id="pointNow"></b><span>→</span><b id="pointNext"></b></div>
    <div class="pointFoot"><span id="pointCost"></span><button id="pointBuy" disabled>未解锁</button></div>
    <progress id="pointProgress" max="1" aria-label="重生升级进度"></progress>
@@ -1530,8 +1530,8 @@ function renderPoints(){
  const cost=pointPrice(s),open=s.rebirths>=rebirthLimit,ready=open&&s.gold>=cost;
  const progress=open?Math.min(1,s.gold/cost):s.rebirths/rebirthLimit;
  text($('#pointLevel'),'Lv. '+s.pointLevel);
- text($('#pointNow'),'+'+num(pointRate(s))+' 点 / 秒');
- text($('#pointNext'),'+'+num(open?pointRate(s,1):rebirthLimit)+' 点 / 秒');
+ text($('#pointNow'),'+'+num(pointRate(s))+' 枚 / 秒');
+ text($('#pointNext'),'+'+num(open?pointRate(s,1):rebirthLimit)+' 枚 / 秒');
  text($('#pointCost'),num(cost)+' 金币');
  $('#pointProgress').value=progress;
  text($('#pointPct'),open?Math.floor(progress*1000)/10+'%':fullNumber.format(s.rebirths)+' / 10,000 次');
@@ -2390,7 +2390,7 @@ function paintImperial(c,w,h){
   migrate(v);check(amount(rate(v)));return {v,date:new Date(file.savedAt).toLocaleString('zh-CN',{hour12:false})};
  }
  function snapshot(){tick(offline,Date.now());return JSON.stringify({game:'叠光',version:1,savedAt:Date.now(),cardCount:cards.length,progress:offline})}
- function summary(v){return `<dl>${[['金币',num(v.gold)],['累计开包',num(v.packs)+' 包'],['拥有卡牌',num(v.cards.reduce((x,y)=>x+y,0))+' 张'],['重生',num(v.rebirths)+' 次'],['重生币',num(v.rebirthCoins)+' 枚'],['重生点生产','Lv. '+v.pointLevel],['重生上限',num(capOf(v))+' 次'],['每包额外卡数','+'+v.extraLevel+' 张'],['自动工坊',v.freeShop?'已解锁':'未解锁'],['重生增益指数','Lv. '+v.boostLevel],['每包卡数倍率','×'+packMultiplier(v)],['金币产出翻倍','×'+num(goldMultiplier(v))],['自动抽卡同步',v.speedSync?'已启用':'未解锁'],['重生币获取倍率','×'+coinMultiplier(v)],['开包金币增益',v.drawBoost?'×'+num(drawMultiplier(v)):'未解锁']].map(([label,n])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>`}
+ function summary(v){return `<dl>${[['金币',num(v.gold)],['累计开包',num(v.packs)+' 包'],['拥有卡牌',num(v.cards.reduce((x,y)=>x+y,0))+' 张'],['重生',num(v.rebirths)+' 次'],['重生币',num(v.rebirthCoins)+' 枚'],['重生币产出','Lv. '+v.pointLevel],['重生上限',num(capOf(v))+' 次'],['每包额外卡数','+'+v.extraLevel+' 张'],['自动工坊',v.freeShop?'已解锁':'未解锁'],['重生增益指数','Lv. '+v.boostLevel],['每包卡数倍率','×'+packMultiplier(v)],['金币产出翻倍','×'+num(goldMultiplier(v))],['自动抽卡同步',v.speedSync?'已启用':'未解锁'],['重生币获取倍率','×'+coinMultiplier(v)],['开包金币增益',v.drawBoost?'×'+num(drawMultiplier(v)):'未解锁']].map(([label,n])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>`}
  function report(msg){const p=$('#saveStatus');if(p)p.textContent=msg}
  function preview(raw,restore=false){
   let parsed;try{parsed=validate(raw)}catch{return report('无法读取：请选择完整的《叠光》存档，或检查存档版本。当前进度未变。')}
