@@ -737,9 +737,10 @@ const capOf=s=>rebirthLimit*(1+s.capLevel);
 const packMultiplier=s=>1+(s.multiplierLevel??0);
 const packSize=(s,extra=0)=>(1+s.levels[3]+s.extraLevel+extra)*packMultiplier(s);
 const goldMultiplier=(s,extra=0)=>2**((s.goldLevel??0)+extra);
-const incomeFactor=(s,n=s.rebirths)=>rebirthFactor(n,s.boostLevel)*goldMultiplier(s);
+const drawMultiplier=s=>1+s.packs**0.1;
+const incomeFactor=(s,n=s.rebirths)=>rebirthFactor(n,s.boostLevel)*goldMultiplier(s)*(s.drawBoost?drawMultiplier(s):1);
 const autoInterval=(s,manual)=>s.speedSync?manual:Math.max(10,10000/Math.max(1,s.levels[2]));
-const extraFee=(s,i)=>[1e16*100**s.capLevel,1e17*50**s.extraLevel,1e18,10**(20+2*(s.boostLevel??0)),10**(20+4*(s.multiplierLevel??0)),10**(20+4*(s.goldLevel??0)),1e24,10**(24+4*(s.coinLevel??0))][i];
+const extraFee=(s,i)=>[1e16*100**s.capLevel,1e17*50**s.extraLevel,1e18,10**(20+2*(s.boostLevel??0)),10**(20+4*(s.multiplierLevel??0)),10**(20+4*(s.goldLevel??0)),1e24,10**(24+4*(s.coinLevel??0)),1e24][i];
 const pointPrice=s=>10**(16+s.pointLevel);
 const coinMultiplier=(s,extra=0)=>1+(s.coinLevel??0)+extra;
 const pointRate=(s,extra=0)=>s.rebirths>=rebirthLimit?(s.pointLevel+extra)*s.rebirths*coinMultiplier(s):0;
@@ -748,7 +749,7 @@ const rebirthFactor=(n,level=0)=>(1+n)**rebirthExponent(level);
 const rebirthCost=n=>(1+n)*1e8;
 if(typeof module!=='undefined')module.exports={coinMultiplier,incomeFactor,autoInterval,capOf,packSize,extraFee,pointRate,pointPrice,rebirthLimit,advancedIds,special,specialCost,specialDelay,packs,cards,value,rebirthFactor,rebirthCost};
 
-const fresh=()=>({gold:1000,coinLevel:0,goldLevel:0,speedSync:false,multiplierLevel:0,boostLevel:0,pointLevel:0,capLevel:0,extraLevel:0,freeShop:false,specialDraws:0,advancedDraws:0,lastAdvanced:-1,autoAdvanced:false,autoSpecial:false,nextSpecial:0,specialReady:0,best:0,specialPower:0,lastSpecial:-1,rebirths:0,rebirthCoins:0,autoRebirth:false,time:Date.now(),levels:[0,0,0,0],pack:1,cards:Array(cards.length).fill(0),auto:false,next:0,ready:0,packs:0,log:[]});
+const fresh=()=>({gold:1000,drawBoost:false,coinLevel:0,goldLevel:0,speedSync:false,multiplierLevel:0,boostLevel:0,pointLevel:0,capLevel:0,extraLevel:0,freeShop:false,specialDraws:0,advancedDraws:0,lastAdvanced:-1,autoAdvanced:false,autoSpecial:false,nextSpecial:0,specialReady:0,best:0,specialPower:0,lastSpecial:-1,rebirths:0,rebirthCoins:0,autoRebirth:false,time:Date.now(),levels:[0,0,0,0],pack:1,cards:Array(cards.length).fill(0),auto:false,next:0,ready:0,packs:0,log:[]});
 const price=(s,i)=>[1000,2000,10000,1e6][i]*[2,5,2,20][i]**s.levels[i];
 const delay=s=>Math.max(10,1000*.95**s.levels[0]);
 const rates=new WeakMap();
@@ -770,7 +771,7 @@ function drawSpecial(s,auto,high=false){
 }
 function migrate(s){
  rates.delete(s);while(s.cards.length<cards.length)s.cards.push(0);
- s.rebirths??=0;s.pointLevel??=0;s.boostLevel??=0;s.multiplierLevel??=0;s.coinLevel??=0;s.goldLevel??=0;s.speedSync??=false;s.capLevel??=0;s.extraLevel??=0;s.freeShop??=false;s.rebirthCoins??=0;s.autoRebirth??=false;
+ s.rebirths??=0;s.pointLevel??=0;s.boostLevel??=0;s.multiplierLevel??=0;s.drawBoost??=false;s.coinLevel??=0;s.goldLevel??=0;s.speedSync??=false;s.capLevel??=0;s.extraLevel??=0;s.freeShop??=false;s.rebirthCoins??=0;s.autoRebirth??=false;
  if(s.rebirths>=capOf(s)){s.rebirths=capOf(s);s.autoRebirth=false}
  s.autoSpecial??=false;s.nextSpecial??=0;s.specialReady??=0;s.lastSpecial??=-1;
  s.advancedDraws??=0;s.lastAdvanced??=-1;s.autoAdvanced??=false;
@@ -884,10 +885,10 @@ function tickGold(s,t){
  earn(s,t);
 }
 function act(s,op){
- const upgrade=['capUpgrade','extraUpgrade','shopUpgrade','boostUpgrade','multiplierUpgrade','goldUpgrade','speedSyncUpgrade','coinUpgrade'].indexOf(op);
+ const upgrade=['capUpgrade','extraUpgrade','shopUpgrade','boostUpgrade','multiplierUpgrade','goldUpgrade','speedSyncUpgrade','coinUpgrade','drawBoostUpgrade'].indexOf(op);
  if(upgrade>=0){
   if(s.rebirths<rebirthLimit)return '重生 10,000 次后解锁';
-  if((upgrade===2&&s.freeShop)||(upgrade===6&&s.speedSync))return '已解锁';
+  if((upgrade===2&&s.freeShop)||(upgrade===6&&s.speedSync)||(upgrade===8&&s.drawBoost))return '已解锁';
   const fee=extraFee(s,upgrade);
   if(!Number.isFinite(fee)||s.gold<fee)return '金币不足';
   s.gold-=fee;
@@ -898,6 +899,7 @@ function act(s,op){
   else if(upgrade===4)s.multiplierLevel++;
   else if(upgrade===5)s.goldLevel++;
   else if(upgrade===7)s.coinLevel++;
+  else if(upgrade===8)s.drawBoost=true;
   else {
    s.speedSync=true;
    s.levels[2]=Math.max(1,s.levels[2]);
@@ -1213,7 +1215,7 @@ function changeNotation(mode){
  $('#income').rate=null;upgradeKey=rbKey=spKey=vaultKey=snapshot='';
  recent();render();
 }
-const cardRevision=()=>s.packs+':'+s.specialDraws+':'+s.rebirths+':'+s.boostLevel+':'+s.goldLevel;
+const cardRevision=()=>s.packs+':'+s.specialDraws+':'+s.rebirths+':'+s.boostLevel+':'+s.goldLevel+':'+s.drawBoost;
 let vaultKey='',order=Number(storage.cardOrder)||0;
 const probability=i=>cards[i].chance;
 const formatChance=p=>p>0&&p<.01?'1/'+Math.round(100/p):+p.toFixed(5)+'%';
@@ -1493,7 +1495,7 @@ const highPage=()=>location.hash==='#rebirth-advanced';
 function renderSpecial(){
  const high=highPage(),ids=high?advancedIds:standardIds,active=s.autoSpecial&&s.autoAdvanced===high;
  buildSpecialGrid(ids);
- const key=[high,active,notation,s.specialDraws,s.rebirthCoins,s.autoSpecial,s.best,s.rebirths,s.boostLevel,s.goldLevel].join();if(key===spKey)return;spKey=key;
+ const key=[high,active,notation,s.specialDraws,s.rebirthCoins,s.autoSpecial,s.best,s.rebirths,s.boostLevel,s.goldLevel,s.drawBoost&&s.packs].join();if(key===spKey)return;spKey=key;
  const cost=specialCost(s,high),enough=Math.round(s.rebirthCoins*100)>=cost;
  $('#spPrice').textContent=coinText(cost)+' 重生币';$('#spDraw').disabled=!enough;
  const best=s.best*incomeFactor(s);
@@ -1516,10 +1518,10 @@ $('#spGrid').onclick=e=>{const el=e.target.closest('[data-card]');if(el){selecte
 $('#spAuto').onclick=()=>sync(highPage()?'autoAdvanced':'autoSpecial');$('#spDraw').onclick=()=>sync(highPage()?'advancedDraw':'specialDraw');
 $('#rbUpgrades').onclick=()=>location.hash='rebirth-upgrades';
 $('#pointBuy').onclick=()=>sync('pointUpgrade');
-const moreUpgrades=['cap','extra','shop','boost','multiplier','gold','speedSync','coin'].map((key,i)=>{
+const moreUpgrades=['cap','extra','shop','boost','multiplier','gold','speedSync','coin','drawBoost'].map((key,i)=>{
  const el=$('#pointPanel article').cloneNode(true);
  el.querySelectorAll('[id]').forEach(node=>node.id=node.id.replace('point',key));
- el.querySelector('h2').firstChild.nodeValue=['重生上限 ','每包卡数 ','自动工坊 ','重生增益指数 ','每包卡数倍率 ','金币产出翻倍 ','自动抽卡同步 ','重生币获取倍率 '][i];
+ el.querySelector('h2').firstChild.nodeValue=['重生上限 ','每包卡数 ','自动工坊 ','重生增益指数 ','每包卡数倍率 ','金币产出翻倍 ','自动抽卡同步 ','重生币获取倍率 ','开包金币增益 '][i];
  el.querySelector('button').onclick=()=>sync(key+'Upgrade');
  $('#pointPanel').append(el);return el;
 });
@@ -1537,11 +1539,12 @@ function renderPoints(){
  const btn=$('#pointBuy');btn.disabled=!ready;
  text(btn,!open?'未解锁':'升级至 Lv. '+(s.pointLevel+1));
  moreUpgrades.forEach((el,i)=>{
-  const node=q=>el.querySelector(q),fee=extraFee(s,i),once=i===2||i===6,done=i===2?s.freeShop:i===6&&s.speedSync,lv=[s.capLevel,s.extraLevel,0,s.boostLevel,s.multiplierLevel,s.goldLevel,0,s.coinLevel][i];
+  const node=q=>el.querySelector(q),fee=extraFee(s,i),once=i===2||i===6||i===8,done=i===2?s.freeShop:i===8?s.drawBoost:i===6&&s.speedSync,lv=[s.capLevel,s.extraLevel,0,s.boostLevel,s.multiplierLevel,s.goldLevel,0,s.coinLevel][i];
   const can=open&&s.gold>=fee&&!done,ratio=done?1:open?Math.min(1,s.gold/fee):progress;
   text(node('small'),once?done?'已启用':'一次性':'Lv. '+lv);
   const flow=node('.pointFlow');
-  if(i===6){flow.firstElementChild.textContent='自动抽卡间隔';flow.lastElementChild.textContent='跟随抽取速度'}
+  if(i===8){text(flow.firstElementChild,'累计 '+num(s.packs)+' 包');text(flow.lastElementChild,'金币 ×'+num(drawMultiplier(s)))}
+  else if(i===6){flow.firstElementChild.textContent='自动抽卡间隔';flow.lastElementChild.textContent='跟随抽取速度'}
   else if(i===2){if(!flow.dataset.done){flow.innerHTML='<b>余额达标，自动升级且不扣金币</b>';flow.dataset.done='1'}}
   else{
    const val=x=>i===7?'×'+coinMultiplier(s,x):i===5?'×'+num(goldMultiplier(s,x)):i===4?'×'+(packMultiplier(s)+x):i===3?rebirthExponent(lv+x).toFixed(1):i===0?num(capOf(s)+x*rebirthLimit)+' 次':packSize(s,x)+' 张 / 包';
@@ -1549,10 +1552,10 @@ function renderPoints(){
   }
   text(node('.pointFoot span'),done?'永久生效':num(fee)+' 金币');
   const buy=node('button');buy.disabled=!can;
-  text(buy,done?'已解锁':!open?'未解锁':i===6?'永久同步':i===2?'解锁工坊':'升级至 Lv. '+(lv+1));
+  text(buy,done?'已解锁':!open?'未解锁':i===8?'永久解锁':i===6?'永久同步':i===2?'解锁工坊':'升级至 Lv. '+(lv+1));
   node('progress').value=ratio;
   text(node('.pointTrack b'),open?Math.floor(ratio*1000)/10+'%':$('#pointPct').textContent);
-  text(node('.pointTrack span'),done?(i===6?'已同步 · 每 '+formatInterval(s.delay):'工坊自动升级中'):!open?'重生满 1 万次解锁':can?'金币已足够':'还差 '+num(Math.ceil(fee-s.gold))+' 金币');
+  text(node('.pointTrack span'),done?(i===8?'随累计开包数增长':i===6?'已同步 · 每 '+formatInterval(s.delay):'工坊自动升级中'):!open?'重生满 1 万次解锁':can?'金币已足够':'还差 '+num(Math.ceil(fee-s.gold))+' 金币');
  });
 }
 $('#rbAdvanced').onclick=()=>location.hash='rebirth-advanced';
@@ -1585,7 +1588,7 @@ function renderRebirth(){
  text($('#rbPercent'),(ready?100:Math.floor(progress*1000)/10)+'%');
  text($('#rbStatus'),capped?'已达上限 · 可在重生升级中扩充':ready?'金币已足够':`还差 ${num(Math.ceil(cost-s.gold))} 金币`);
  const action=$('#rebirthNow');if(action.disabled===ready)action.disabled=!ready;
- const k=[n,s.autoRebirth,s.goldLevel,s.boostLevel,s.capLevel,s.coinLevel].join();if(rbKey===k)return;rbKey=k;
+ const k=[n,s.autoRebirth,s.goldLevel,s.boostLevel,s.capLevel,s.coinLevel,s.drawBoost&&s.packs].join();if(rbKey===k)return;rbKey=k;
  $('#rbCount').textContent=fullNumber.format(n);
  action.textContent=capped?'已达上限':'立即重生';
  $('#rbToggle').disabled=capped||n<10;$('#rbToggle').setAttribute('aria-checked',s.autoRebirth);
@@ -1631,8 +1634,9 @@ function render(){
   current=p;
   showPack(p);
  }
- if(s.rebirths&&$('#types').dataset.boost!==p.level+'-'+s.rebirths+'-'+s.boostLevel+'-'+s.goldLevel){
-  $('#types').dataset.boost=p.level+'-'+s.rebirths+'-'+s.boostLevel+'-'+s.goldLevel;
+ const poolBoost=[p.level,s.rebirths,s.boostLevel,s.goldLevel,s.drawBoost&&s.packs].join();
+ if(s.rebirths&&$('#types').dataset.boost!==poolBoost){
+  $('#types').dataset.boost=poolBoost;
   document.querySelectorAll('#types small').forEach((el,i)=>text(el.firstChild,'+'+poolRate(actual(p.indices[i]))));
  }
  if(switching||changed||!$('#collection').textContent){
@@ -2356,15 +2360,15 @@ function paintImperial(c,w,h){
   check(file.game==='叠光'&&file.version===1&&count(file.savedAt)&&file.savedAt<8640000000000000);
   const a=file.progress,v=fresh();check(amount(a.gold)&&amount(a.rebirthCoins)&&count(a.packs)&&count(a.rebirths)&&count(a.pack)&&!!packs[a.pack-1]);
   check(Array.isArray(a.levels)&&a.levels.length===4&&a.levels.every((n,i)=>count(n)&&n<=[100,450,1000,240][i]));
-  v.coinLevel=a.coinLevel??0;v.goldLevel=a.goldLevel??0;v.speedSync=a.speedSync??false;
-  check(count(v.coinLevel)&&v.coinLevel<=72&&count(v.goldLevel)&&v.goldLevel<=73&&typeof v.speedSync==='boolean'&&(!v.speedSync||a.levels[2]>0));
+  v.drawBoost=a.drawBoost??false;v.coinLevel=a.coinLevel??0;v.goldLevel=a.goldLevel??0;v.speedSync=a.speedSync??false;
+  check(typeof v.drawBoost==='boolean'&&count(v.coinLevel)&&v.coinLevel<=72&&count(v.goldLevel)&&v.goldLevel<=73&&typeof v.speedSync==='boolean'&&(!v.speedSync||a.levels[2]>0));
   v.multiplierLevel=a.multiplierLevel??0;
   check(count(v.multiplierLevel)&&v.multiplierLevel<=73);
   v.boostLevel=a.boostLevel??0;
   check(count(v.boostLevel)&&v.boostLevel<=145);
   v.capLevel=a.capLevel??0;v.extraLevel=a.extraLevel??0;v.freeShop=a.freeShop??false;
   check(count(v.capLevel)&&v.capLevel<=147&&count(v.extraLevel)&&v.extraLevel<=172&&typeof v.freeShop==='boolean');
-  check(a.rebirths<=capOf(v)&&(!(v.capLevel||v.extraLevel||v.freeShop||v.boostLevel||v.multiplierLevel||v.coinLevel||v.goldLevel||v.speedSync)||a.rebirths>=rebirthLimit));
+  check(a.rebirths<=capOf(v)&&(!(v.capLevel||v.extraLevel||v.freeShop||v.boostLevel||v.multiplierLevel||v.drawBoost||v.coinLevel||v.goldLevel||v.speedSync)||a.rebirths>=rebirthLimit));
   v.pointLevel=a.pointLevel??0;
   check(count(v.pointLevel)&&v.pointLevel<=293&&(!v.pointLevel||a.rebirths>=rebirthLimit));
   v.pointCarry=a.pointCarry??0;check(Number.isFinite(v.pointCarry)&&Math.abs(v.pointCarry)<1);
@@ -2386,7 +2390,7 @@ function paintImperial(c,w,h){
   migrate(v);check(amount(rate(v)));return {v,date:new Date(file.savedAt).toLocaleString('zh-CN',{hour12:false})};
  }
  function snapshot(){tick(offline,Date.now());return JSON.stringify({game:'叠光',version:1,savedAt:Date.now(),cardCount:cards.length,progress:offline})}
- function summary(v){return `<dl>${[['金币',num(v.gold)],['累计开包',num(v.packs)+' 包'],['拥有卡牌',num(v.cards.reduce((x,y)=>x+y,0))+' 张'],['重生',num(v.rebirths)+' 次'],['重生币',num(v.rebirthCoins)+' 枚'],['重生点生产','Lv. '+v.pointLevel],['重生上限',num(capOf(v))+' 次'],['每包额外卡数','+'+v.extraLevel+' 张'],['自动工坊',v.freeShop?'已解锁':'未解锁'],['重生增益指数','Lv. '+v.boostLevel],['每包卡数倍率','×'+packMultiplier(v)],['金币产出翻倍','×'+num(goldMultiplier(v))],['自动抽卡同步',v.speedSync?'已启用':'未解锁'],['重生币获取倍率','×'+coinMultiplier(v)]].map(([label,n])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>`}
+ function summary(v){return `<dl>${[['金币',num(v.gold)],['累计开包',num(v.packs)+' 包'],['拥有卡牌',num(v.cards.reduce((x,y)=>x+y,0))+' 张'],['重生',num(v.rebirths)+' 次'],['重生币',num(v.rebirthCoins)+' 枚'],['重生点生产','Lv. '+v.pointLevel],['重生上限',num(capOf(v))+' 次'],['每包额外卡数','+'+v.extraLevel+' 张'],['自动工坊',v.freeShop?'已解锁':'未解锁'],['重生增益指数','Lv. '+v.boostLevel],['每包卡数倍率','×'+packMultiplier(v)],['金币产出翻倍','×'+num(goldMultiplier(v))],['自动抽卡同步',v.speedSync?'已启用':'未解锁'],['重生币获取倍率','×'+coinMultiplier(v)],['开包金币增益',v.drawBoost?'×'+num(drawMultiplier(v)):'未解锁']].map(([label,n])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>`}
  function report(msg){const p=$('#saveStatus');if(p)p.textContent=msg}
  function preview(raw,restore=false){
   let parsed;try{parsed=validate(raw)}catch{return report('无法读取：请选择完整的《叠光》存档，或检查存档版本。当前进度未变。')}
