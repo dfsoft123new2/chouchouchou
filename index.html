@@ -176,7 +176,7 @@ aside{padding:12px}
     <button id="spDraw">抽取一张<span id="spPrice"></span></button>
    </section>
    <section class="spInfo"><h2>重生卡包</h2>
-    <p>每包 1 张，重生卡无变体。产出随最强非重生卡提升，黄金、钻石和彩虹变体均计入。</p>
+    <p>每包 1 张，重生卡无变体。产出随最强非重生卡提升，所有变体均计入。</p>
     <div class="rbRow">最强单卡<b id="spBase"></b></div><div class="rbRow">重生卡总产出<b id="spIncome"></b></div>
     <div class="rbRow">本包累计抽取<b id="spCount"></b></div>
     <div class="rbAuto"><div>自动抽取<small id="spHint"></small></div><button id="spAuto" role="switch" aria-label="自动抽取重生卡"></button></div>
@@ -670,8 +670,16 @@ body[data-pack="10"] #draw>span{border-color:#764a88}
 body[data-pack="10"] #types button{min-width:159px;flex-basis:159px;column-gap:9px}
 body[data-pack="10"] #types button strong{font-size:16px;white-space:nowrap}
 body[data-pack="10"] #types button small{display:grid;gap:2px}
+#packMode{font:600 13px/1.5 system-ui;color:var(--ink);border:1px solid #223c5259;border-radius:4px;padding:3px 9px;white-space:nowrap;letter-spacing:.03em}
+#packMode[aria-pressed=true],#packMode:hover{background:#17384b;color:#b5fff6}
+.pool h2:has(#packMode){flex-wrap:wrap;gap:7px 12px}
+#proofIndex:not([hidden]):has(button:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
+#proofIndex button:nth-child(5),.editions button:nth-child(5){--foil:linear-gradient(115deg,#5121c4,#cebaff,#83f7e1,#6137bc)}
+.filters:has(#albumMode:not([hidden])){display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#albumMode{margin-left:auto}
+@media(max-width:680px){.editions button{min-width:0;font-size:12px}.editions button:before{width:6px;height:6px;margin-right:3px}.filters:has(#albumMode:not([hidden])) #owned{width:100%}#albumMode{margin-left:0}.pool h2:has(#packMode){font-size:16px;gap:6px}}
 </style>
-<section id="album" hidden><div class="albumHead"><h1>卡牌图鉴</h1><span id="total"></span></div><div class="shelf"><div id="levels"></div><section><div class="filters"><div id="owned"></div><select id="edition" aria-label="变体筛选"><option value="-1">全部版本</option></select></div><div id="proofIndex"></div><div id="entries"></div></section></div></section>
+<section id="album" hidden><div class="albumHead"><h1>卡牌图鉴</h1><span id="total"></span></div><div class="shelf"><div id="levels"></div><section><div class="filters"><div id="owned"></div><select id="albumMode" hidden aria-label="卡包版本"><option value="standard">普通卡包</option><option value="enhanced">加强卡包</option></select><select id="edition" aria-label="变体筛选"><option value="-1">全部版本</option></select></div><div id="proofIndex"></div><div id="entries"></div></section></div></section>
 <main>
  <section class="table">
   <canvas aria-hidden="true"></canvas>
@@ -728,6 +736,20 @@ packs.push({level:9,title:'界心',cost:1e17,chances:[39,25,15,10,6,3,1.3,.5,.15
 registerPack(packs[8]);
 packs.push({level:10,title:'逆相',cost:1e21,chances:[38.379,25,15,10,6,3,1.5,.7,.3,.1,.02,.001],rates:[1500000,2250000,3000000,4500000,7500000,22500000,90000000,450000000,2400000000,15000000000,100000000000,1000000000000]});
 registerPack(packs[9]);
+// Append new editions after the original 314 IDs, including rebirth cards.
+const foilMultipliers=[1,2.5,10,40,200];
+function appendEdition(p,v){
+ p.rates.forEach((base,r)=>{
+  p.indices.push(cards.length);
+  cards.push({level:p.level,enhanced:!!p.enhanced,r,v,rate:base*foilMultipliers[v],chance:p.chances[r]*[98.89,1,.1,.01,.001][v]/100});
+ });
+}
+packs.forEach(p=>appendEdition(p,4));
+const enhancedPacks=packs.map(p=>{
+ const enhanced={...p,enhanced:true,cost:p.cost*1e24,rates:p.rates.map(n=>n*1e8),indices:[]};
+ foilMultipliers.forEach((_,v)=>appendEdition(enhanced,v));return enhanced;
+});
+const packFor=(level,enhanced=false)=>(enhanced?enhancedPacks:packs)[level-1];
 const specialSpeed=s=>Math.min(100,s.rebirths/100);
 const specialDelay=s=>1000/specialSpeed(s);
 const specialCost=(s,high=false)=>high?100000*(1+s.advancedDraws):100+s.specialDraws-s.advancedDraws;
@@ -740,16 +762,16 @@ const goldMultiplier=(s,extra=0)=>2**((s.goldLevel??0)+extra);
 const drawMultiplier=s=>1+s.packs**0.1;
 const incomeFactor=(s,n=s.rebirths)=>rebirthFactor(n,s.boostLevel)*goldMultiplier(s)*(s.drawBoost?drawMultiplier(s):1);
 const autoInterval=(s,manual)=>s.speedSync?manual:Math.max(10,10000/Math.max(1,s.levels[2]));
-const extraFee=(s,i)=>[1e16*100**s.capLevel,1e17*50**s.extraLevel,1e18,10**(20+2*(s.boostLevel??0)),10**(20+4*(s.multiplierLevel??0)),10**(20+4*(s.goldLevel??0)),1e24,10**(24+4*(s.coinLevel??0)),1e24][i];
+const extraFee=(s,i)=>[1e16*100**s.capLevel,1e17*50**s.extraLevel,1e18,10**(20+2*(s.boostLevel??0)),10**(20+4*(s.multiplierLevel??0)),10**(20+4*(s.goldLevel??0)),1e24,10**(24+4*(s.coinLevel??0)),1e24,1e28,1e30][i];
 const pointPrice=s=>10**(16+s.pointLevel);
 const coinMultiplier=(s,extra=0)=>1+(s.coinLevel??0)+extra;
 const pointRate=(s,extra=0)=>s.rebirths>=rebirthLimit?(s.pointLevel+extra)*s.rebirths*coinMultiplier(s):0;
 const rebirthExponent=(level=0)=>(5+level)/10;
 const rebirthFactor=(n,level=0)=>(1+n)**rebirthExponent(level);
 const rebirthCost=n=>(1+n)*1e8;
-if(typeof module!=='undefined')module.exports={coinMultiplier,incomeFactor,autoInterval,capOf,packSize,extraFee,pointRate,pointPrice,rebirthLimit,advancedIds,special,specialCost,specialDelay,packs,cards,value,rebirthFactor,rebirthCost};
+if(typeof module!=='undefined')module.exports={packFor,coinMultiplier,incomeFactor,autoInterval,capOf,packSize,extraFee,pointRate,pointPrice,rebirthLimit,advancedIds,special,specialCost,specialDelay,packs,cards,value,rebirthFactor,rebirthCost};
 
-const fresh=()=>({gold:1000,drawBoost:false,coinLevel:0,goldLevel:0,speedSync:false,multiplierLevel:0,boostLevel:0,pointLevel:0,capLevel:0,extraLevel:0,freeShop:false,specialDraws:0,advancedDraws:0,lastAdvanced:-1,autoAdvanced:false,autoSpecial:false,nextSpecial:0,specialReady:0,best:0,specialPower:0,lastSpecial:-1,rebirths:0,rebirthCoins:0,autoRebirth:false,time:Date.now(),levels:[0,0,0,0],pack:1,cards:Array(cards.length).fill(0),auto:false,next:0,ready:0,packs:0,log:[]});
+const fresh=()=>({gold:1000,transcendent:false,enhancedUnlocked:false,enhanced:false,drawBoost:false,coinLevel:0,goldLevel:0,speedSync:false,multiplierLevel:0,boostLevel:0,pointLevel:0,capLevel:0,extraLevel:0,freeShop:false,specialDraws:0,advancedDraws:0,lastAdvanced:-1,autoAdvanced:false,autoSpecial:false,nextSpecial:0,specialReady:0,best:0,specialPower:0,lastSpecial:-1,rebirths:0,rebirthCoins:0,autoRebirth:false,time:Date.now(),levels:[0,0,0,0],pack:1,cards:Array(cards.length).fill(0),auto:false,next:0,ready:0,packs:0,log:[]});
 const price=(s,i)=>[1000,2000,10000,1e6][i]*[2,5,2,20][i]**s.levels[i];
 const delay=s=>Math.max(10,1000*.95**s.levels[0]);
 const rates=new WeakMap();
@@ -771,7 +793,7 @@ function drawSpecial(s,auto,high=false){
 }
 function migrate(s){
  rates.delete(s);while(s.cards.length<cards.length)s.cards.push(0);
- s.rebirths??=0;s.pointLevel??=0;s.boostLevel??=0;s.multiplierLevel??=0;s.drawBoost??=false;s.coinLevel??=0;s.goldLevel??=0;s.speedSync??=false;s.capLevel??=0;s.extraLevel??=0;s.freeShop??=false;s.rebirthCoins??=0;s.autoRebirth??=false;
+ s.rebirths??=0;s.pointLevel??=0;s.boostLevel??=0;s.multiplierLevel??=0;s.transcendent??=false;s.enhancedUnlocked??=false;s.enhanced??=false;s.drawBoost??=false;s.coinLevel??=0;s.goldLevel??=0;s.speedSync??=false;s.capLevel??=0;s.extraLevel??=0;s.freeShop??=false;s.rebirthCoins??=0;s.autoRebirth??=false;
  if(s.rebirths>=capOf(s)){s.rebirths=capOf(s);s.autoRebirth=false}
  s.autoSpecial??=false;s.nextSpecial??=0;s.specialReady??=0;s.lastSpecial??=-1;
  s.advancedDraws??=0;s.lastAdvanced??=-1;s.autoAdvanced??=false;
@@ -790,24 +812,24 @@ function rebirth(s){
 }
 const autoDelay=s=>autoInterval(s,delay(s));
 const thresholds=packs.map(p=>{let sum=0;return p.chances.map(n=>(sum+=Math.round(n*1000))/100000)});
-function roll(r=Math.random(),v=Math.random(),level=1){
- const p=packs[level-1],limits=thresholds[level-1];let rarity=0;
+function roll(r=Math.random(),v=Math.random(),level=1,transcendent=false,enhanced=false){
+ const p=packFor(level,enhanced),limits=thresholds[level-1];let rarity=0;
  while(r>=limits[rarity]&&rarity<limits.length-1)rarity++;
- const variant=v<.0001?3:v<.0011?2:v<.0111?1:0;
+ const variant=v<.0001?3:v<.0011?2:v<.0111?1:transcendent&&v<.01111?4:0;
  return p.indices[variant*p.rates.length+rarity];
 }
 function draw(s,auto){
- const p=packs[s.pack-1],n=Math.min(1+s.levels[1],Math.floor(s.gold/p.cost));
+ const p=packFor(s.pack,s.enhanced),n=Math.min(1+s.levels[1],Math.floor(s.gold/p.cost));
  if(!n)return '金币不足';
  let production=baseRate(s);
  const old=s.log.length>=40?s.log.pop():null;
  const drops=old?.drops.length===cards.length?old.drops.fill(0):Array(cards.length).fill(0);
  const total=n*packSize(s);
  for(let j=0;j<total;j++){
-  const i=roll(undefined,undefined,s.pack),gain=value(i);s.cards[i]++;drops[i]++;if(gain>s.best)s.best=gain;production+=gain;
+  const i=roll(undefined,undefined,s.pack,s.transcendent,s.enhanced),gain=value(i);s.cards[i]++;drops[i]++;if(gain>s.best)s.best=gain;production+=gain;
  }
  rates.set(s,production);s.gold-=p.cost*n;s.packs+=n;
- s.log.unshift({id:s.packs,t:s.time,auto,n,drops,level:s.pack});s.log.length=Math.min(40,s.log.length);
+ s.log.unshift({id:s.packs,t:s.time,auto,n,drops,level:s.pack,enhanced:s.enhanced});s.log.length=Math.min(40,s.log.length);
 
  if(!auto)s.ready=s.time+delay(s);
 }
@@ -872,7 +894,7 @@ function tickGold(s,t){
  if(t<s.time)return;
  while(s.auto&&s.next<=t){
   earn(s,s.next);
-  const cost=packs[s.pack-1].cost;
+  const cost=packFor(s.pack,s.enhanced).cost;
   if(s.gold<cost){
    const income=rate(s),interval=autoDelay(s);
    if(income<=0){s.next+=(Math.floor((t-s.next)/interval)+1)*interval;break}
@@ -885,10 +907,10 @@ function tickGold(s,t){
  earn(s,t);
 }
 function act(s,op){
- const upgrade=['capUpgrade','extraUpgrade','shopUpgrade','boostUpgrade','multiplierUpgrade','goldUpgrade','speedSyncUpgrade','coinUpgrade','drawBoostUpgrade'].indexOf(op);
+ const upgrade=['capUpgrade','extraUpgrade','shopUpgrade','boostUpgrade','multiplierUpgrade','goldUpgrade','speedSyncUpgrade','coinUpgrade','drawBoostUpgrade','transcendentUpgrade','enhancedUpgrade'].indexOf(op);
  if(upgrade>=0){
   if(s.rebirths<rebirthLimit)return '重生 10,000 次后解锁';
-  if((upgrade===2&&s.freeShop)||(upgrade===6&&s.speedSync)||(upgrade===8&&s.drawBoost))return '已解锁';
+  if((upgrade===2&&s.freeShop)||(upgrade===6&&s.speedSync)||(upgrade===8&&s.drawBoost)||(upgrade===9&&s.transcendent)||(upgrade===10&&s.enhancedUnlocked))return '已解锁';
   const fee=extraFee(s,upgrade);
   if(!Number.isFinite(fee)||s.gold<fee)return '金币不足';
   s.gold-=fee;
@@ -900,6 +922,8 @@ function act(s,op){
   else if(upgrade===5)s.goldLevel++;
   else if(upgrade===7)s.coinLevel++;
   else if(upgrade===8)s.drawBoost=true;
+  else if(upgrade===9)s.transcendent=true;
+  else if(upgrade===10)s.enhancedUnlocked=true;
   else {
    s.speedSync=true;
    s.levels[2]=Math.max(1,s.levels[2]);
@@ -924,7 +948,13 @@ function act(s,op){
   if(s.rebirths<10)return '重生 10 次后解锁';
   s.autoRebirth=!s.autoRebirth;if(s.autoRebirth)earn(s,s.time);return;
  }
- if(/^pack\d+$/.test(op)){const level=Number(op.slice(4));if(!packs.some(p=>p.level===level))return '无效卡包';s.pack=level;return}
+ if(/^(pack|standard|enhanced)\d+$/.test(op)){
+  const level=Number(op.match(/\d+$/)[0]);
+  if(!packs[level-1])return '无效卡包';
+  if(op.startsWith('enhanced')&&!s.enhancedUnlocked)return '加强卡包尚未解锁';
+  if(!op.startsWith('pack'))s.enhanced=op.startsWith('enhanced');
+  s.pack=level;return
+ }
  if(op==='draw')return s.time<s.ready?'冷却中':draw(s,false);
  if(op==='auto'&&s.levels[2]){s.auto=!s.auto;s.next=s.time+autoDelay(s);return}
  if(!/^[0-3]$/.test(op))return '无效操作';
@@ -959,8 +989,10 @@ function num(n,mode=notation){
 }
 const faceRate=n=>n<1000?String(n):num(n);
 const poolRate=n=>num(n);
-const names=['普通','罕见','稀有','超稀有','史诗','传说','神话','神圣','至尊','永恒','宇宙','反物质'],variants=['原版','黄金','钻石','彩虹'],colors=['#ffffff','#51ed84','#6ed5ff','#153cb0','#b789ef','#ff9d38','#ff6765','#48ebdc','#ffdf87','#e1baff','#ffac75','#ff89cc','#ffd36b','#8df6ff','#ffacde'];
-const name=i=>cards[i].special?cards[i].grade:(cards[i].v?variants[cards[i].v]+' · ':'')+names[cards[i].r],color=i=>colors[cards[i].v?cards[i].v+names.length-1:cards[i].r];
+const names=['普通','罕见','稀有','超稀有','史诗','传说','神话','神圣','至尊','永恒','宇宙','反物质'],variants=['原版','黄金','钻石','彩虹','超凡'],colors=['#ffffff','#51ed84','#6ed5ff','#153cb0','#b789ef','#ff9d38','#ff6765','#48ebdc','#ffdf87','#e1baff','#ffac75','#ff89cc','#ffd36b','#8df6ff','#ffacde','#ab89ff'];
+const availableVariants=()=>s.transcendent?variants:variants.slice(0,4);
+const poolIds=p=>p===special||s.transcendent?p.indices:p.indices.slice(0,4*p.rates.length);
+const name=i=>cards[i].special?cards[i].grade:(cards[i].enhanced?'加强 · ':'')+(cards[i].v?variants[cards[i].v]+' · ':'')+names[cards[i].r],color=i=>colors[cards[i].v?cards[i].v+names.length-1:cards[i].r];
 const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
 let seq=0;
 const ink='#182937';
@@ -1094,11 +1126,11 @@ function novaArt(){
 function eternalCard(i,id,v){
  const cosmic=cards[i].r===10,nova=!cosmic&&cards[i].level===9;
  const edge=v?`url(#${id})`:cards[i].r===11?'url(#duality)':cosmic?'url(#plasma)':'url(#astral)';
- return `<svg class="card" viewBox="0 0 200 300" aria-hidden="true"><defs><clipPath id="c${id}"><rect x="2" y="2" width="196" height="296" rx="10"/></clipPath><linearGradient id="${id}" x2=".5" y2="1">${[[],['#ae5c01','#ffda43','#fffac2','#ffb22f','#fff7a4'],['#117edf','#a3ffff','#ffffff','#46dbff','#efffff'],['#ff537c','#ffda43','#37ffbd','#4295ff','#ff69fd']][v].map((c,k)=>`<stop offset="${k/4}" stop-color="${c}"/>`).join('')}</linearGradient></defs>
+ return `<svg class="card" viewBox="0 0 200 300" aria-hidden="true"><defs><clipPath id="c${id}"><rect x="2" y="2" width="196" height="296" rx="10"/></clipPath><linearGradient id="${id}" x2=".5" y2="1">${[[],['#ae5c01','#ffda43','#fffac2','#ffb22f','#fff7a4'],['#117edf','#a3ffff','#ffffff','#46dbff','#efffff'],['#ff537c','#ffda43','#37ffbd','#4295ff','#ff69fd'],['#673dfa','#dabaff','#fff','#7efde2','#8458ff']][v].map((c,k)=>`<stop offset="${k/4}" stop-color="${c}"/>`).join('')}</linearGradient></defs>
  <g clip-path="url(#c${id})">${cards[i].level===10?inverseArt(cards[i].r):cosmic?horizon():nova?novaArt():universe()}<path d="M0 0H200V46L100 34 0 46ZM0 300V252L100 264 200 252V300Z" fill="#080c29db"/>
  <g fill="none" stroke="${edge}"><rect x="4" y="4" width="192" height="292" rx="9" stroke-width="${v?9:4}"/><rect x="10" y="10" width="180" height="280" rx="4"/><path d="M10 50L100 39 190 50M10 248L100 259 190 248"/>${nova?'<path d="M11 96L24 62 68 45M189 96L176 62 132 45M11 205L24 237 68 254M189 205L176 237 132 254"/>':'<circle cx="100" cy="141" r="86" stroke-dasharray=".6 4" opacity=".65"/>'}</g>
  ${corners(11,11,178,278,edge)}${sparkle(100,38,1.08,edge)}${sparkle(100,259,.84,edge)}
- <g font-weight="bold" fill="#f0faff"><text x="22" y="33" font-size="14" font-family="Georgia">${cards[i].level===10?"X":cards[i].level===9?"IX":"VIII"} · ${cards[i].r+1}</text><text x="179" y="34" text-anchor="end" font-size="17">${names[cards[i].r]}</text><text x="23" y="278" font-size="14" fill="${v?['','#ffde67','#86ffff','#ffafff'][v]:'#ebedff'}">${variants[v]}</text><text data-face="${i}" x="177" y="278" text-anchor="end" font-size="17" font-family="Georgia">+${faceRate(value(i))}</text></g></g></svg>`;
+ <g font-weight="bold" fill="#f0faff"><text x="22" y="33" font-size="14" font-family="Georgia">${cards[i].level===10?"X":cards[i].level===9?"IX":"VIII"} · ${cards[i].r+1}</text><text x="179" y="34" text-anchor="end" font-size="17">${names[cards[i].r]}</text><text x="23" y="278" font-size="14" fill="${v?['','#ffde67','#86ffff','#ffafff','#d3c3ff'][v]:'#ebedff'}">${cards[i].enhanced?(v?variants[v]+'⁺':'加强'):variants[v]}</text><text data-face="${i}" x="177" y="278" text-anchor="end" font-size="17" font-family="Georgia">+${faceRate(value(i))}</text></g></g></svg>`;
 }
 function atlasArt(r,foil,id){
  const R=[40,42,38,46,29,44,48,42,39][r],t=`url(#mist${r})`,body=`url(#orb${r})`;
@@ -1146,10 +1178,16 @@ function editionRim(v,foil){
  return frame+`<rect x="7" y="7" width="186" height="286" rx="5" fill="none" stroke="#ffffffbd" stroke-width="2" stroke-dasharray="19 8 2 4"/>`;
 }
 function master(i){
+ const face=cardFace(i);
+ if(cards[i].v!==4)return face;
+ const edge=`<g fill="none" stroke="#e9faff" stroke-width="1"><path d="M4 52Q40 150 4 248M196 52Q160 150 196 248"/><path stroke="#9060eb" d="M5 72Q55 150 5 228M195 72Q145 150 195 228"/></g>${[20,180].map(x=>`<path fill="#4a2678" stroke="#d7fffb" d="M${x} 125l9 25-9 25-9-25Z"/>${sparkle(x,150,1.4,'#b3fff6')}`).join('')}`;
+ return face.replace('</svg>',edge+'</svg>');
+}
+function cardFace(i){
  if(cards[i].special)return specialCard(i);
  const id='f'+seq++,{r,v,level}=cards[i],base=['#fff','#67e29b','#78d5ff','#153cb0','#8252c5','#ffa443','#da2130','#0ccfba','#101014'][r];
  if(r>=9)return eternalCard(i,id,v);
- const palette=[[],['#9d5905','#ffd24c','#fff5ab','#f8af26','#935010'],['#3861ab','#fff','#39ceff','#fff','#3766ad'],['#e93d68','#ffbf24','#13d995','#4573f0','#da49df']][v];
+ const palette=[[],['#9d5905','#ffd24c','#fff5ab','#f8af26','#935010'],['#3861ab','#fff','#39ceff','#fff','#3766ad'],['#e93d68','#ffbf24','#13d995','#4573f0','#da49df'],['#673dfa','#dabaff','#fff','#7efde2','#8458ff']][v];
  const foil=v?`url(#${id})`:'#ec482e',trim=v?foil:r===8?'#d9b063':ink, lettering=r===8?'#ffe29b':r===7?'#062f38':r===6||r>=3&&r<5?'#fff':ink;
  return `<svg class="card" viewBox="0 0 200 300" aria-hidden="true" color="${base}"><defs><linearGradient id="${id}" x2="1" y2="1">${palette.map((c,j)=>`<stop offset="${j/4}" stop-color="${c}"/>`).join('')}</linearGradient>${r===8?`<linearGradient id="royal${id}" x2=".8" y2="1"><stop stop-color="#b87e32"/><stop offset=".35" stop-color="#fff5b7"/><stop offset=".55" stop-color="#d49539"/><stop offset=".82" stop-color="#ffe696"/><stop offset="1" stop-color="#9f6026"/></linearGradient>`:''}${r===7?`<linearGradient id="jade${id}" x2="1" y2=".12"><stop stop-color="#008979"/><stop offset=".48" stop-color="#50e7c2"/><stop offset="1" stop-color="#13ada9"/></linearGradient>`:''}<clipPath id="c${id}"><rect x="15" y="49" width="170" height="201"/></clipPath></defs>
  <rect x="2" y="2" width="196" height="296" rx="10" fill="${r===7?`url(#jade${id})`:base}" stroke="${ink}" stroke-width="3"/>
@@ -1163,7 +1201,7 @@ function master(i){
  <rect x="15" y="49" width="170" height="201" fill="none" stroke="${trim}" stroke-width="${v?3:1.6}"/>
  ${corners(16,50,168,199,v?foil:'#fff7dd')}
  <g fill="${lettering}" font-weight="bold"><text x="17" y="36" font-size="16" font-family="Georgia">${['I','II','III','IV','V','VI','VII','VIII','IX','X'][level-1]} · 0${r+1}</text><text x="182" y="36" text-anchor="end" font-size="14">${names[r]}</text>
- <text x="17" y="277" font-size="14">${variants[v]}</text><text data-face="${i}" x="182" y="279" text-anchor="end" font-size="${value(i)>=1000?17:22}" font-family="Georgia">+${faceRate(value(i))}</text></g>
+ <text x="17" y="277" font-size="14">${cards[i].enhanced?(v?variants[v]+'⁺':'加强'):variants[v]}</text><text data-face="${i}" x="182" y="279" text-anchor="end" font-size="${value(i)>=1000?17:22}" font-family="Georgia">+${faceRate(value(i))}</text></g>
  <path d="M79 31H85M115 31H121" stroke="${lettering}" stroke-width=".75"/><g transform="translate(100 30) scale(.148)" fill="${lettering}">${emblem([0,2,4,1,6,5,9,14,15][r],lettering,base)}</g>
  <g transform="translate(100 249)"><path d="M-48 -7H48L37 7H-37Z" fill="${ink}" stroke="${v?foil:'#fff9e6'}"/>${repeat(r+1,k=>`<path d="M0 -4L3.5 0 0 4 -3.5 0Z" transform="translate(${(k-r/2)*(r===8?8.5:r===7?10:12)} 0)" fill="${v?foil:'#fff9e6'}"/>`)}</g></svg>`;
 }
@@ -1197,40 +1235,41 @@ ${vignette}${corners(15,61,190,220,'url(#gilt)')}${p.level===1?compass(110,139,7
 <path d="M28 211H61L110 193 159 211H192L180 238 192 265H28L40 238Z" fill="#101e30" stroke="url(#gilt)" stroke-width="2.5"/>
 <path d="M42 215H65L110 199 155 215H178M42 260H178" fill="none" stroke="#ffe49a" stroke-width=".8"/>
 ${sparkle(110,209,.75,'#ffdd8d')}${sparkle(53,238,.85,'#ffdd8d')}${sparkle(167,238,.85,'#ffdd8d')}
-<g fill="#fff6d8" font-weight="900"><text x="22" y="54" font-size="15">叠 光</text><text x="198" y="54" text-anchor="end" font-family="Georgia" font-size="15">VOL. ${String(p.level).padStart(2,'0')}</text>
+${p.enhanced?'<g fill="none" stroke="#aefff8"><path stroke-width="3" d="M9 33V280L34 311H186L211 280V33L191 24H29Z"/><path d="M14 43V273L41 305H179L206 273V43M87 49L110 70 133 49M94 45L110 59 126 45"/></g>':''}<g fill="#fff6d8" font-weight="900"><text x="22" y="54" font-size="15">${p.enhanced?'加 强':'叠 光'}</text><text x="198" y="54" text-anchor="end" font-family="Georgia" font-size="15">VOL. ${String(p.level).padStart(2,'0')}</text>
 <path d="M110 36l3 9 10 3-10 3-3 9-3-9-10-3 10-3Z"/>
 <text x="110" y="253" text-anchor="middle" font-size="43" font-family="STZhongsong,SimSun,serif" fill="url(#gilt)">${p.title}</text>
-<text x="22" y="298" font-size="12" letter-spacing="1">第${['','一','二','三','四','五','六','七','八','九','十'][p.level]}辑 · 典藏卡</text>${repeat(20,j=>`<rect x="${131+3.3*j}" y="287" height="13" width="${j%3?1:3}"/>`)}</g>
+<text x="22" y="298" font-size="12" letter-spacing="1">第${['','一','二','三','四','五','六','七','八','九','十'][p.level]}辑 · ${p.enhanced?'加强版':'典藏卡'}</text>${repeat(20,j=>`<rect x="${131+3.3*j}" y="287" height="13" width="${j%3?1:3}"/>`)}</g>
 ${repeat(2,k=>`<g transform="translate(0 ${340*k}) scale(1 ${1-2*k})"><rect width="220" height="21" fill="url(#ridge)"/><path d="M0 21H220" stroke="#45475c"/><path d="M0 23H220" stroke="white"/>${repeat(36,j=>`<path d="M${j*6} 22l${j%2?3:-3} ${j*j%33} 6 -${j*j%33}" fill="${j%2?'white':'#3c354b'}" opacity=".09"/>`)}</g>`)}<rect width="220" height="340" fill="url(#shade)"/></svg>`}
 function changeNotation(mode){
  if(mode===notation)return;
  notation=mode;try{storage.setItem('dieguang.notation',mode)}catch{}
  // Update shared card faces once, including faces in hidden and cached views.
  for(const el of prints.querySelectorAll('[data-face]'))text(el,'+'+faceRate(value(+el.dataset.face)));
- for(const [level,view] of cachedPacks){const p=packs[level-1];view.pool.forEach((btn,i)=>text(btn.querySelector('small span'),'+'+poolRate(actual(p.indices[i]))))}
- if(visiblePack)$('.pool h2 small').innerHTML=coin+' '+num(packs[visiblePack-1].cost)+' / 包';
+ for(const [p,view] of cachedPacks){view.pool.forEach((btn,i)=>text(btn.querySelector('small span'),'+'+poolRate(actual(p.indices[i]))))}
+ if(visiblePack)$('.pool h2 small').innerHTML=coin+' '+num(shownPack.cost)+' / 包';
  for(const row of vaultRows.values())row.qty=row.unit=row.sum=null;
  for(const btn of $('#trail').children)btn.qty=btn.production=null;
  for(const slot of $('#entries').children)slot.quantity=null;
  $('#income').rate=null;upgradeKey=rbKey=spKey=vaultKey=snapshot='';
  recent();render();
 }
-const cardRevision=()=>s.packs+':'+s.specialDraws+':'+s.rebirths+':'+s.boostLevel+':'+s.goldLevel+':'+s.drawBoost;
+const cardRevision=()=>s.packs+':'+s.specialDraws+':'+s.rebirths+':'+s.boostLevel+':'+s.goldLevel+':'+s.drawBoost+':'+s.transcendent+':'+s.enhancedUnlocked;
 let vaultKey='',order=Number(storage.cardOrder)||0;
-const probability=i=>cards[i].chance;
+const probability=i=>s.transcendent&&cards[i].v===0&&!cards[i].special?packs[cards[i].level-1].chances[cards[i].r]*.98889:cards[i].chance;
 const formatChance=p=>p>0&&p<.01?'1/'+Math.round(100/p):+p.toFixed(5)+'%';
 const actual=i=>(cards[i].special?s.best*cards[i].mult:value(i))*incomeFactor(s);
 const combined=i=>actual(i)*s.cards[i];
 const vaultRows=new Map(),ledger=$('#ledger'),scope=$('#scope');
 ledger.innerHTML='<div class="line"><span>卡牌</span><span>持有</span><span>单张 / 秒</span><span>合计 / 秒<small>产出占比</small></span><span>抽取概率</span></div>';
-const allIds=cards.map((_,i)=>i),unit=new Float64Array(cards.length),total=new Float64Array(cards.length),rarityOrder=cards.map(c=>-c.chance);
+const allIds=cards.map((_,i)=>i),unit=new Float64Array(cards.length),total=new Float64Array(cards.length);
 let leader='';
 function updateVault(){
  vaultKey=cardRevision();
- const group=+scope.value>=packs.length?{indices:+scope.value===packs.length+1?advancedIds:standardIds}:sets[+scope.value],ids=(group?group.indices:allIds).filter(i=>s.cards[i]);
+ if(s.enhancedUnlocked&&scope.options.length===13)enhancedPacks.forEach((p,i)=>scope.add(new Option(`加强 · ${p.level} 级 · ${p.title}`,12+i)));
+ const group=+scope.value>=12?enhancedPacks[+scope.value-12]:+scope.value>=packs.length?{indices:+scope.value===packs.length+1?advancedIds:standardIds}:sets[+scope.value],ids=(group?group.indices:allIds).filter(i=>s.cards[i]);
  const factor=incomeFactor(s);for(const i of ids){const c=cards[i];unit[i]=(c.special?s.best*c.mult:c.rate)*factor;total[i]=unit[i]*s.cards[i]}
  const odds=i=>+scope.value===packs.length+1?special.weights[cards[i].r-4]/100:probability(i);
- const metric=[unit,total,+scope.value===packs.length+1?cards.map((_,i)=>-odds(i)):rarityOrder,s.cards][order];
+ const metric=[unit,total,order===2?cards.map((_,i)=>-odds(i)):null,s.cards][order];
  ids.sort((a,b)=>metric[b]-metric[a]||total[b]-total[a]||a-b);
  const count=ids.reduce((v,i)=>v+s.cards[i],0),income=group?ids.reduce((v,i)=>v+total[i],0):s.rate;
  text($('#stats span'),`${ids.length} 种　${num(count)} 张`);text($('#stats b'),`+${num(income)} 金币 / 秒`);
@@ -1259,6 +1298,7 @@ function updateVault(){
    row.innerHTML=`<span>${card(i)}<b>${name(i)}<small>${cards[i].special?(cards[i].r>=10||+scope.value===packs.length+1?'高级重生卡包':'重生卡包'):cards[i].level+' 级 · '+packs[cards[i].level-1].title}</small></b></span><span></span><span></span><span><b></b><small class="share"></small></span><span>${formatChance(odds(i))}</span>`;
    vaultRows.set(i,row);
   }
+  if(!cards[i].special&&row.transcendent!==s.transcendent){row.transcendent=s.transcendent;text(row.lastChild,formatChance(odds(i)))}
   if(cards[i].special&&row.scope!==scope.value){
    row.scope=scope.value;text(row.lastChild,formatChance(odds(i)));
    text(row.querySelector('b small'),cards[i].r>=10||+scope.value===packs.length+1?'高级重生卡包':'重生卡包');
@@ -1289,7 +1329,7 @@ function notify(msg){$('#toast').textContent=msg;clearTimeout(toastTimer);toastT
 const clock=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
 function drops(row){return row.drops.map((n,i)=>n?`<span style="color:${cards[i].r===3&&!cards[i].v?'#92b7ff':color(i)}">${name(i)} ×${n}</span>`:'').join('　')}
 const fan=$('#fan'),result=$('#result'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
-let left,right,bag,seal,visiblePack;
+let left,right,bag,seal,visiblePack,shownPack,shownUnlocks;
 const cachedPacks=new Map();
 // Small landscape prints tie each series to its own sky and horizon.
 function stamp(j){
@@ -1306,12 +1346,12 @@ function stamp(j){
 document.querySelectorAll('.heading button').forEach((el,j)=>el.insertAdjacentHTML('afterbegin',stamp(j)));
 function showPack(p){
  clearTimeout(announceTimer);clearTimeout(resetTimer);active.forEach(a=>a.cancel());active=[];
- visiblePack=p.level;
+ visiblePack=p.level;shownPack=p;shownUnlocks=+s.transcendent+2*s.enhancedUnlocked;
  $('#types').scrollLeft=0;
  document.body.dataset.pack=p.level;
  result.replaceChildren();fan.className='';
- if(cachedPacks.has(p.level)){
-  const view=cachedPacks.get(p.level);[left,right,bag,seal]=view.art;
+ if(cachedPacks.has(p)){
+  const view=cachedPacks.get(p);[left,right,bag,seal]=view.art;
   fan.replaceChildren(...view.art);$('#types').replaceChildren(...view.pool);delete $('#types').dataset.boost;
  }else{
  fan.innerHTML=card(p.indices[1])+card(p.indices[p.rates.length-1])+pack(p);
@@ -1320,10 +1360,11 @@ function showPack(p){
  seal.querySelector('defs').remove();seal.classList.add('seal');fan.append(seal);
 
  $('#types').innerHTML=p.chances.map((chance,r)=>`<button data-card="${p.indices[r]}">${card(p.indices[r])}<div><b>${names[r]}</b><small title="基础秒产 ${p.rates[r]} 金币"><span>+${faceRate(p.rates[r])}</span> <span>金币 / 秒</span></small></div><strong>${formatChance(chance)}</strong></button>`).join('');
- cachedPacks.set(p.level,{art:[left,right,bag,seal],pool:[...$('#types').children]});
+ cachedPacks.set(p,{art:[left,right,bag,seal],pool:[...$('#types').children]});
  }
  document.querySelectorAll('.heading button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.pack===p.level));
- $('.pool h2').innerHTML=`${p.level} 级卡包 · ${p.title} <small>${coin} ${num(p.cost)} / 包</small>`;
+ $('.pool h2').innerHTML=`${s.enhancedUnlocked?`<button id="packMode" aria-pressed="${!!p.enhanced}" title="切换普通 / 加强卡包，自动抽卡也会切换">${p.enhanced?'加强':'普通'} ⇄</button>`:''}${p.level} 级卡包 · ${p.title} <small>${coin} ${num(p.cost)} / 包</small>`;
+ if(s.enhancedUnlocked)$('#packMode').onclick=()=>sync((p.enhanced?'standard':'enhanced')+p.level);
  if(!reduce.matches)fan.animate([{opacity:.15,transform:'translateY(12px) scale(.94)'},{opacity:1,transform:'none'}],{duration:300,easing:'ease-out'});
 }
 $('.heading').onclick=e=>{const b=e.target.closest('button');if(b&&+b.dataset.pack!==visiblePack)sync('pack'+b.dataset.pack)};
@@ -1341,7 +1382,7 @@ function recent(){
  if(!s.log.length){text(trail,'开包后，最近抽到的卡会出现在这里');return}
  if(!trail.children.length)trail.replaceChildren();
  outer:for(const row of s.log){
-  for(const i of (row.level?packs[row.level-1].indices:allIds)){
+  for(const i of (row.level?packFor(row.level,row.enhanced).indices:allIds)){
    const n=row.drops[i];if(!n)continue;
    let btn=trail.children[k];if(!btn){btn=document.createElement('button');trail.append(btn)}
    if(btn.dataset.card!==String(i)){
@@ -1360,7 +1401,7 @@ let active=[],announceTimer,resetTimer;
 let upgradeKey="";
 function reveal(row){
  let i=-1,sum=0,count=0;
- for(const k of packs[(row.level||1)-1].indices){const n=row.drops[k];if(!n)continue;count+=n;sum+=n*actual(k);if(i<0||probability(k)<probability(i))i=k}
+ for(const k of packFor(row.level||1,row.enhanced).indices){const n=row.drops[k];if(!n)continue;count+=n;sum+=n*actual(k);if(i<0||probability(k)<probability(i))i=k}
  if(i<0)return;
  const duration=Math.min(1000,row.auto?autoInterval(s,s.delay):s.delay);
  const still=reduce.matches||duration<320||document.hidden||$('main').hidden;
@@ -1518,10 +1559,10 @@ $('#spGrid').onclick=e=>{const el=e.target.closest('[data-card]');if(el){selecte
 $('#spAuto').onclick=()=>sync(highPage()?'autoAdvanced':'autoSpecial');$('#spDraw').onclick=()=>sync(highPage()?'advancedDraw':'specialDraw');
 $('#rbUpgrades').onclick=()=>location.hash='rebirth-upgrades';
 $('#pointBuy').onclick=()=>sync('pointUpgrade');
-const moreUpgrades=['cap','extra','shop','boost','multiplier','gold','speedSync','coin','drawBoost'].map((key,i)=>{
+const moreUpgrades=['cap','extra','shop','boost','multiplier','gold','speedSync','coin','drawBoost','transcendent','enhanced'].map((key,i)=>{
  const el=$('#pointPanel article').cloneNode(true);
  el.querySelectorAll('[id]').forEach(node=>node.id=node.id.replace('point',key));
- el.querySelector('h2').firstChild.nodeValue=['重生上限 ','每包卡数 ','自动工坊 ','重生增益指数 ','每包卡数倍率 ','金币产出翻倍 ','自动抽卡同步 ','重生币获取倍率 ','开包金币增益 '][i];
+ el.querySelector('h2').firstChild.nodeValue=['重生上限 ','每包卡数 ','自动工坊 ','重生增益指数 ','每包卡数倍率 ','金币产出翻倍 ','自动抽卡同步 ','重生币获取倍率 ','开包金币增益 ','超凡变体 ','加强卡包 '][i];
  el.querySelector('button').onclick=()=>sync(key+'Upgrade');
  $('#pointPanel').append(el);return el;
 });
@@ -1539,11 +1580,12 @@ function renderPoints(){
  const btn=$('#pointBuy');btn.disabled=!ready;
  text(btn,!open?'未解锁':'升级至 Lv. '+(s.pointLevel+1));
  moreUpgrades.forEach((el,i)=>{
-  const node=q=>el.querySelector(q),fee=extraFee(s,i),once=i===2||i===6||i===8,done=i===2?s.freeShop:i===8?s.drawBoost:i===6&&s.speedSync,lv=[s.capLevel,s.extraLevel,0,s.boostLevel,s.multiplierLevel,s.goldLevel,0,s.coinLevel][i];
+  const node=q=>el.querySelector(q),fee=extraFee(s,i),once=i===2||i===6||i>=8,done=i===9?s.transcendent:i===10?s.enhancedUnlocked:i===2?s.freeShop:i===8?s.drawBoost:i===6&&s.speedSync,lv=[s.capLevel,s.extraLevel,0,s.boostLevel,s.multiplierLevel,s.goldLevel,0,s.coinLevel][i];
   const can=open&&s.gold>=fee&&!done,ratio=done?1:open?Math.min(1,s.gold/fee):progress;
   text(node('small'),once?done?'已启用':'一次性':'Lv. '+lv);
   const flow=node('.pointFlow');
-  if(i===8){text(flow.firstElementChild,'累计 '+num(s.packs)+' 包');text(flow.lastElementChild,'金币 ×'+num(drawMultiplier(s)))}
+  if(i===9||i===10){text(flow.firstElementChild,i===9?'概率 1/100000':'包价 ×'+num(1e24));text(flow.lastElementChild,'产出 ×'+num(i===9?200:1e8))}
+  else if(i===8){text(flow.firstElementChild,'累计 '+num(s.packs)+' 包');text(flow.lastElementChild,'金币 ×'+num(drawMultiplier(s)))}
   else if(i===6){flow.firstElementChild.textContent='自动抽卡间隔';flow.lastElementChild.textContent='跟随抽取速度'}
   else if(i===2){if(!flow.dataset.done){flow.innerHTML='<b>余额达标，自动升级且不扣金币</b>';flow.dataset.done='1'}}
   else{
@@ -1552,10 +1594,10 @@ function renderPoints(){
   }
   text(node('.pointFoot span'),done?'永久生效':num(fee)+' 金币');
   const buy=node('button');buy.disabled=!can;
-  text(buy,done?'已解锁':!open?'未解锁':i===8?'永久解锁':i===6?'永久同步':i===2?'解锁工坊':'升级至 Lv. '+(lv+1));
+  text(buy,done?'已解锁':!open?'未解锁':i>=8?'永久解锁':i===6?'永久同步':i===2?'解锁工坊':'升级至 Lv. '+(lv+1));
   node('progress').value=ratio;
   text(node('.pointTrack b'),open?Math.floor(ratio*1000)/10+'%':$('#pointPct').textContent);
-  text(node('.pointTrack span'),done?(i===8?'随累计开包数增长':i===6?'已同步 · 每 '+formatInterval(s.delay):'工坊自动升级中'):!open?'重生满 1 万次解锁':can?'金币已足够':'还差 '+num(Math.ceil(fee-s.gold))+' 金币');
+  text(node('.pointTrack span'),done?(i===10?'可在抽卡页切换版本':i===9?'所有等级卡包均可获得':i===8?'随累计开包数增长':i===6?'已同步 · 每 '+formatInterval(s.delay):'工坊自动升级中'):!open?'重生满 1 万次解锁':can?'金币已足够':'还差 '+num(Math.ceil(fee-s.gold))+' 金币');
  });
 }
 $('#rbAdvanced').onclick=()=>location.hash='rebirth-advanced';
@@ -1621,34 +1663,34 @@ function render(){
  const money=$('#money'),income=$('#income');
  money.title=fullNumber.format(Math.floor(s.gold))+' 金币';text(money,num(Math.floor(s.gold)));
  if(income.rate!==s.rate){income.rate=s.rate;income.title=fullNumber.format(s.rate)+' 金币 / 秒';text(income,'+'+num(s.rate)+' / 秒')}
- if(!albumReady){albumReady=true;current=packs[s.pack-1];document.body.dataset.pack=s.pack;route(true)}
+ if(!albumReady){albumReady=true;current=packFor(s.pack,s.enhanced);document.body.dataset.pack=s.pack;route(true)}
  if($('main').hidden){
   last=s.packs;
   if(albumOpen()&&snapshot!==cardRevision())updateAlbum();
   if(location.hash==='#vault'&&vaultKey!==cardRevision())updateVault();
   return;
  }
- const p=packs[(s.pack||1)-1];
- const switching=visiblePack!==p.level;
+ const p=packFor(s.pack||1,s.enhanced);
+ const switching=shownPack!==p||shownUnlocks!==+s.transcendent+2*s.enhancedUnlocked;
  if(switching){
   current=p;
   showPack(p);
  }
- const poolBoost=[p.level,s.rebirths,s.boostLevel,s.goldLevel,s.drawBoost&&s.packs].join();
+ const poolBoost=[p.level,p.enhanced,s.rebirths,s.boostLevel,s.goldLevel,s.drawBoost&&s.packs].join();
  if(s.rebirths&&$('#types').dataset.boost!==poolBoost){
   $('#types').dataset.boost=poolBoost;
   document.querySelectorAll('#types small').forEach((el,i)=>text(el.firstChild,'+'+poolRate(actual(p.indices[i]))));
  }
  if(switching||changed||!$('#collection').textContent){
- let count=0;for(const i of p.indices)if(s.cards[i])count++;
+ const pool=poolIds(p);let count=0;for(const i of pool)if(s.cards[i])count++;
  const progress=$('#collection');
- const label=`已收集 ${count} / ${p.indices.length} 种`;
- if(progress.textContent!==label){progress.textContent=label;progress.style.setProperty('--completion',count/p.indices.length*100+'%')}
+ const label=`已收集 ${count} / ${pool.length} 种`;
+ if(progress.textContent!==label){progress.textContent=label;progress.style.setProperty('--completion',count/pool.length*100+'%')}
 
  }
  const [a,b,c,d]=s.levels;
  const affordable=Math.floor(s.gold/p.cost),batch=Math.max(1,Math.min(1+b,affordable));
- text($('#cost'),num(batch*p.cost));text($('#draw b'),batch>1?`抽取 ${batch} 包`:'抽取卡包');
+ text($('#cost'),num(batch*p.cost));text($('#draw b'),batch>1?`抽取 ${batch} 包`:p.enhanced?'抽取加强包':'抽取卡包');
  $('#draw').classList.toggle('short',!affordable);
  const key=[...s.levels,s.delay,s.extraLevel,s.multiplierLevel,s.freeShop,s.speedSync].join();if(key!==upgradeKey){upgradeKey=key;
  $('#meta').innerHTML=`${icon('timer')} ${formatInterval(s.delay)}　 ·　每次 ${b+1} 包　 ·　每包 ${packSize(s)} 张`;
@@ -1668,7 +1710,7 @@ function render(){
   if(!max){const fill=Math.min(100,Math.floor(s.gold*100/s.prices[i]));if(fill!==btn.fill){btn.fill=fill;btn.style.setProperty('--saved',fill+'%')}}
  });
  text($('#upgradeReady'),s.freeShop?'自动升级 · 免费':available?available+' 项可升级':'');
- if(changed){if(last!==-1&&s.log.length){if((s.log[0].level||1)===p.level)reveal(s.log[0]);else recent()}last=s.packs}
+ if(changed){if(last!==-1&&s.log.length){if((s.log[0].level||1)===p.level&&!!s.log[0].enhanced===!!p.enhanced)reveal(s.log[0]);else recent()}last=s.packs}
 }
 let page=0,selected=0,filter=0,albumReady=false,snapshot='';
 const sets=[...packs,special];
@@ -1687,17 +1729,23 @@ window.addEventListener('hashchange',route);
 $('#edition').innerHTML+=variants.map((v,i)=>`<option value="${i}">${v}</option>`).join('');
 $('#edition').onchange=()=>updateAlbum();
 let albumLayout='',albumProgress='';
+const albumMode=$('#albumMode');
+albumMode.onchange=()=>{current=packFor(current.level,albumMode.value==='enhanced');updateAlbum()};
 function updateAlbum(){
+ albumMode.hidden=!s.enhancedUnlocked||current===special;
+ albumMode.value=current.enhanced?'enhanced':'standard';
+ $('#edition').lastElementChild.hidden=!s.transcendent;
  snapshot=cardRevision(); $('#entries').dataset.level=current.level;
- const ids=current.indices,n=ids.filter(i=>s.cards[i]).length,edition=current===special?-1:+$('#edition').value;
+ const ids=poolIds(current),n=ids.filter(i=>s.cards[i]).length,edition=current===special?-1:+$('#edition').value;
  $('#edition').hidden=current===special;
  text($('#total'),`已点亮 ${n} / ${ids.length}　 ·　持有 ${num(ids.reduce((a,i)=>a+s.cards[i],0))} 张`);
- const progressKey=current.level+':'+sets.map(p=>{let n=0;for(const i of p.indices)if(s.cards[i])n++;return n}).join();
+ const volumes=current.enhanced?[...enhancedPacks,special]:sets;
+ const progressKey=[current.level,current.enhanced,s.transcendent].join()+':'+volumes.map(p=>{let n=0;for(const i of p.indices)if(s.cards[i])n++;return n}).join();
  if(albumProgress!==progressKey){albumProgress=progressKey;
  const albumIndex=$('#proofIndex');albumIndex.hidden=current===special;
- if(!albumIndex.hidden)albumIndex.innerHTML=variants.map((v,k)=>{const copy=ids.filter(i=>cards[i].v===k);return `<button data-version="${k}"><span>${v}</span><b>${copy.filter(i=>s.cards[i]).length} / ${copy.length}</b></button>`}).join('');
- $('#levels').innerHTML=sets.map((set,j)=>`<button data-set="${j}" ${set.indices?'':'disabled'} class="${set===current?'chosen':''}">${stamp(j)}<span>${set===special?'重生':set.title}<em>${set===special?'':set.level+' 级'}</em><small>${set.indices?`${set.indices.filter(i=>s.cards[i]).length} / ${set.indices.length}`:'暂未开放'}</small></span>${icon(set.indices?'chevron-right':'lock')}</button>`).join('')+`<div class="progress"><b>收集进度　${Math.round(n/ids.length*100)}%</b><progress value="${n}" max="${ids.length}"></progress><button id="back">前往抽卡 ${icon('chevron-right')}</button></div>`;
- $('#back').onclick=()=>{if(current!==special&&s.pack!==current.level)sync('pack'+current.level);location.hash=current===special?'rebirth-pack':'draw'};
+ if(!albumIndex.hidden)albumIndex.innerHTML=availableVariants().map((v,k)=>{const copy=ids.filter(i=>cards[i].v===k);return `<button data-version="${k}"><span>${v}</span><b>${copy.filter(i=>s.cards[i]).length} / ${copy.length}</b></button>`}).join('');
+ $('#levels').innerHTML=volumes.map((set,j)=>`<button data-set="${j}" ${set.indices?'':'disabled'} class="${set===current?'chosen':''}">${stamp(j)}<span>${set===special?'重生':set.title}<em>${set===special?'':set.level+' 级'}</em><small>${set.indices?`${poolIds(set).filter(i=>s.cards[i]).length} / ${poolIds(set).length}`:'暂未开放'}</small></span>${icon(set.indices?'chevron-right':'lock')}</button>`).join('')+`<div class="progress"><b>收集进度　${Math.round(n/ids.length*100)}%</b><progress value="${n}" max="${ids.length}"></progress><button id="back">前往抽卡 ${icon('chevron-right')}</button></div>`;
+ $('#back').onclick=()=>{if(current!==special)sync((current.enhanced?'enhanced':'standard')+current.level);location.hash=current===special?'rebirth-pack':'draw'};
  }
  for(const btn of $('#proofIndex').children){const pressed=Number(btn.dataset.version)===edition;if(btn.ariaPressed!==String(pressed))btn.ariaPressed=String(pressed)}
  const visible=ids.filter(i=>(!filter||Boolean(s.cards[i])===(filter===1))&&(edition<0||cards[i].v===edition));
@@ -1714,7 +1762,7 @@ $('#album').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.hasAttribute('data-filter')){filter=+b.dataset.filter;updateAlbum()}
  if(b.hasAttribute('data-version')){$('#edition').value=$('#edition').value===b.dataset.version?-1:b.dataset.version;updateAlbum()}
- if(b.hasAttribute('data-set')){current=sets[+b.dataset.set];updateAlbum()}
+ if(b.hasAttribute('data-set')){current=+b.dataset.set===packs.length?special:packFor(+b.dataset.set+1,current.enhanced);updateAlbum()}
  if(b.hasAttribute('data-card')){selected=+b.dataset.card;modal(4)}
 };
 function historyRows(){
@@ -1727,7 +1775,7 @@ function historyRows(){
  for(const row of s.log){
   if(rows.firstChild?.dataset.id===String(row.id))break;
   const entry=document.createElement('article');entry.dataset.id=row.id;
-  entry.innerHTML=`<div><time>${clock.format(row.t)}</time><b>${packs[(row.level||1)-1].title} · ${row.n} 包</b><small>${row.auto?'自动':'手动'}</small></div><p>${drops(row)}</p>`;
+  entry.innerHTML=`<div><time>${clock.format(row.t)}</time><b>${row.enhanced?'加强 · ':''}${packs[(row.level||1)-1].title} · ${row.n} 包</b><small>${row.auto?'自动':'手动'}</small></div><p>${drops(row)}</p>`;
   added.append(entry);
  }
  rows.prepend(added);
@@ -1740,16 +1788,16 @@ function refreshPrint(){
  $('#printBar').value=ratio;
 }
 function turnPrint(step){
- const c=cards[selected],list=c.special?special.indices:packs[c.level-1].indices.filter(i=>cards[i].v===c.v);
+ const c=cards[selected],list=c.special?special.indices:packFor(c.level,c.enhanced).indices.filter(i=>cards[i].v===c.v);
  selected=list[(list.indexOf(selected)+step+list.length)%list.length];modal(4);
 }
 function showPrint(){
- const c=cards[selected],p=c.special?special:packs[c.level-1],len=c.special?special.indices.length:p.rates.length;
+ const c=cards[selected],p=c.special?special:packFor(c.level,c.enhanced),len=c.special?special.indices.length:p.rates.length;
  const old=document.activeElement?.id;
  $('#inside').innerHTML=`<div class="folio" data-volume="${c.level}"><div class="proof"><div>${card(selected)}</div><footer><button id="prevPrint" aria-label="上一张">←</button><b>${String(c.r+1).padStart(2,'0')}　/　${String(len).padStart(2,'0')}</b><button id="nextPrint" aria-label="下一张">→</button></footer></div>
- <section><h3>${stamp(c.special?packs.length:c.level-1)}${c.special?'重生 · '+seals[c.r]:c.level+' 级卡包 · '+p.title}</h3>
- ${c.special?'':`<div class="editions">${variants.map((v,k)=>`<button id="foil${k}" aria-pressed="${k===c.v}" data-foil="${k}">${v}</button>`).join('')}</div>`}
- <dl><dt>单张产出</dt><dd>+<span id="singleRate"></span> 金币 / 秒</dd><dt>产出倍率</dt><dd>×${c.special?c.mult:[1,2.5,10,40][c.v]}</dd>${c.special?[standardIds,advancedIds].map((ids,j)=>ids.includes(selected)?`<dt>${j?'高级包':'普通包'}概率</dt><dd>${formatChance(special.weights[ids.indexOf(selected)]/100)}</dd>`:'').join(''):`<dt>单卡概率</dt><dd>${formatChance(probability(selected))}</dd>`}<dt>持有数量</dt><dd id="amount"></dd></dl>
+ <section><h3>${stamp(c.special?packs.length:c.level-1)}${c.special?'重生 · '+seals[c.r]:(c.enhanced?'加强 · ':'')+c.level+' 级卡包 · '+p.title}</h3>
+ ${c.special?'':`<div class="editions">${availableVariants().map((v,k)=>`<button id="foil${k}" aria-pressed="${k===c.v}" data-foil="${k}">${v}</button>`).join('')}</div>`}
+ <dl><dt>单张产出</dt><dd>+<span id="singleRate"></span> 金币 / 秒</dd><dt>产出倍率</dt><dd>×${c.special?c.mult:num(foilMultipliers[c.v]*(c.enhanced?1e8:1))}</dd>${c.special?[standardIds,advancedIds].map((ids,j)=>ids.includes(selected)?`<dt>${j?'高级包':'普通包'}概率</dt><dd>${formatChance(special.weights[ids.indexOf(selected)]/100)}</dd>`:'').join(''):`<dt>单卡概率</dt><dd>${formatChance(probability(selected))}</dd>`}<dt>持有数量</dt><dd id="amount"></dd></dl>
  <strong id="printSum"></strong><div class="printLabel">合计产出占比<b id="printShare"></b></div><progress id="printBar" max="100" aria-label="合计产出占比"></progress></section></div>`;
  refreshPrint();$('#prevPrint').onclick=()=>turnPrint(-1);$('#nextPrint').onclick=()=>turnPrint(1);
  for(const el of document.querySelectorAll('[data-foil]'))el.onclick=()=>{selected=p.indices[c.r+len*Number(el.dataset.foil)];modal(4)};
@@ -1774,7 +1822,7 @@ document.querySelectorAll('nav button').forEach((el,i)=>{
  el.innerHTML=icon(['sparkles','library','layers','sparkles','history'][i])+el.textContent;
  el.onclick=()=>{if(i===4)modal(2);else location.hash=['draw','album','vault','rebirth'][i]};
 });
-$('#collection').onclick=()=>{current=packs[s.pack-1];filter=0;$('#edition').value=-1;location.hash='album'};
+$('#collection').onclick=()=>{current=packFor(s.pack,s.enhanced);filter=0;$('#edition').value=-1;location.hash='album'};
 $('#types').onclick=e=>{const button=e.target.closest('button');if(button){selected=+button.dataset.card;modal(4)}};
 
 const saveKey='dieguang.offline.v2';
@@ -2360,6 +2408,10 @@ function paintImperial(c,w,h){
   check(file.game==='叠光'&&file.version===1&&count(file.savedAt)&&file.savedAt<8640000000000000);
   const a=file.progress,v=fresh();check(amount(a.gold)&&amount(a.rebirthCoins)&&count(a.packs)&&count(a.rebirths)&&count(a.pack)&&!!packs[a.pack-1]);
   check(Array.isArray(a.levels)&&a.levels.length===4&&a.levels.every((n,i)=>count(n)&&n<=[100,450,1000,240][i]));
+  for(const key of ['transcendent','enhancedUnlocked','enhanced']){
+   v[key]=a[key]??false;check(typeof v[key]==='boolean');
+  }
+  check(!v.enhanced||v.enhancedUnlocked);
   v.drawBoost=a.drawBoost??false;v.coinLevel=a.coinLevel??0;v.goldLevel=a.goldLevel??0;v.speedSync=a.speedSync??false;
   check(typeof v.drawBoost==='boolean'&&count(v.coinLevel)&&v.coinLevel<=72&&count(v.goldLevel)&&v.goldLevel<=73&&typeof v.speedSync==='boolean'&&(!v.speedSync||a.levels[2]>0));
   v.multiplierLevel=a.multiplierLevel??0;
@@ -2368,16 +2420,17 @@ function paintImperial(c,w,h){
   check(count(v.boostLevel)&&v.boostLevel<=145);
   v.capLevel=a.capLevel??0;v.extraLevel=a.extraLevel??0;v.freeShop=a.freeShop??false;
   check(count(v.capLevel)&&v.capLevel<=147&&count(v.extraLevel)&&v.extraLevel<=172&&typeof v.freeShop==='boolean');
-  check(a.rebirths<=capOf(v)&&(!(v.capLevel||v.extraLevel||v.freeShop||v.boostLevel||v.multiplierLevel||v.drawBoost||v.coinLevel||v.goldLevel||v.speedSync)||a.rebirths>=rebirthLimit));
+  check(a.rebirths<=capOf(v)&&(!(v.capLevel||v.extraLevel||v.freeShop||v.boostLevel||v.multiplierLevel||v.transcendent||v.enhancedUnlocked||v.drawBoost||v.coinLevel||v.goldLevel||v.speedSync)||a.rebirths>=rebirthLimit));
   v.pointLevel=a.pointLevel??0;
   check(count(v.pointLevel)&&v.pointLevel<=293&&(!v.pointLevel||a.rebirths>=rebirthLimit));
   v.pointCarry=a.pointCarry??0;check(Number.isFinite(v.pointCarry)&&Math.abs(v.pointCarry)<1);
   const pile=x=>Array.isArray(x)&&x.length<=cards.length&&x.every(count);
   check(pile(a.cards)&&a.cards.length===file.cardCount&&a.cards.length>=142);
+  check(a.cards.every((n,i)=>!n||((v.transcendent||cards[i].v!==4)&&(v.enhancedUnlocked||!cards[i].enhanced))));
   check(a.lastSpecial===-1||(count(a.lastSpecial)&&standardIds.includes(a.lastSpecial)));
   if(a.cards.length>142){
    const sum=ids=>ids.reduce((n,i)=>n+a.cards[i],0);
-   check([146,182,222,266,cards.length].includes(a.cards.length)&&count(a.advancedDraws)&&typeof a.autoAdvanced==='boolean');
+   check([146,182,222,266,314,cards.length].includes(a.cards.length)&&count(a.advancedDraws)&&typeof a.autoAdvanced==='boolean');
    check(a.advancedDraws>=sum(advancedIds.slice(6))&&a.advancedDraws<=sum(advancedIds));
    check(a.advancedDraws?advancedIds.includes(a.lastAdvanced)&&a.cards[a.lastAdvanced]>0:a.lastAdvanced===-1);
    v.advancedDraws=a.advancedDraws;v.lastAdvanced=a.lastAdvanced;v.autoAdvanced=a.autoAdvanced;
@@ -2386,11 +2439,11 @@ function paintImperial(c,w,h){
   check((!a.auto||a.levels[2])&&(!a.autoSpecial||a.rebirths>=100)&&(!a.autoRebirth||a.rebirths>=10));
   for(const k of ['gold','pack','packs','levels','cards','rebirths','rebirthCoins','auto','autoSpecial','autoRebirth','lastSpecial'])v[k]=a[k];
   check(Array.isArray(a.log)&&a.log.length<=40);
-  v.log=a.log.map(({id,t,auto,n,drops,level=1})=>{check(count(id)&&amount(t)&&t<8640000000000000&&typeof auto==='boolean'&&count(n)&&n>0&&count(level)&&packs[level-1]&&pile(drops)&&packs[level-1].indices.some(i=>drops[i]));return {id,t,auto,n,drops,level}});
+  v.log=a.log.map(({id,t,auto,n,drops,level=1,enhanced=false})=>{check(count(id)&&amount(t)&&t<8640000000000000&&typeof auto==='boolean'&&count(n)&&n>0&&count(level)&&packs[level-1]&&typeof enhanced==='boolean'&&(!enhanced||v.enhancedUnlocked)&&pile(drops)&&packFor(level,enhanced).indices.some(i=>drops[i]));return {id,t,auto,n,drops,level,enhanced}});
   migrate(v);check(amount(rate(v)));return {v,date:new Date(file.savedAt).toLocaleString('zh-CN',{hour12:false})};
  }
  function snapshot(){tick(offline,Date.now());return JSON.stringify({game:'叠光',version:1,savedAt:Date.now(),cardCount:cards.length,progress:offline})}
- function summary(v){return `<dl>${[['金币',num(v.gold)],['累计开包',num(v.packs)+' 包'],['拥有卡牌',num(v.cards.reduce((x,y)=>x+y,0))+' 张'],['重生',num(v.rebirths)+' 次'],['重生币',num(v.rebirthCoins)+' 枚'],['重生币产出','Lv. '+v.pointLevel],['重生上限',num(capOf(v))+' 次'],['每包额外卡数','+'+v.extraLevel+' 张'],['自动工坊',v.freeShop?'已解锁':'未解锁'],['重生增益指数','Lv. '+v.boostLevel],['每包卡数倍率','×'+packMultiplier(v)],['金币产出翻倍','×'+num(goldMultiplier(v))],['自动抽卡同步',v.speedSync?'已启用':'未解锁'],['重生币获取倍率','×'+coinMultiplier(v)],['开包金币增益',v.drawBoost?'×'+num(drawMultiplier(v)):'未解锁']].map(([label,n])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>`}
+ function summary(v){return `<dl>${[['金币',num(v.gold)],['累计开包',num(v.packs)+' 包'],['拥有卡牌',num(v.cards.reduce((x,y)=>x+y,0))+' 张'],['重生',num(v.rebirths)+' 次'],['重生币',num(v.rebirthCoins)+' 枚'],['重生币产出','Lv. '+v.pointLevel],['重生上限',num(capOf(v))+' 次'],['每包额外卡数','+'+v.extraLevel+' 张'],['自动工坊',v.freeShop?'已解锁':'未解锁'],['重生增益指数','Lv. '+v.boostLevel],['每包卡数倍率','×'+packMultiplier(v)],['金币产出翻倍','×'+num(goldMultiplier(v))],['自动抽卡同步',v.speedSync?'已启用':'未解锁'],['重生币获取倍率','×'+coinMultiplier(v)],['开包金币增益',v.drawBoost?'×'+num(drawMultiplier(v)):'未解锁'],['超凡变体',v.transcendent?'已解锁':'未解锁'],['加强卡包',v.enhancedUnlocked?'已解锁':'未解锁']].map(([label,n])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>`}
  function report(msg){const p=$('#saveStatus');if(p)p.textContent=msg}
  function preview(raw,restore=false){
   let parsed;try{parsed=validate(raw)}catch{return report('无法读取：请选择完整的《叠光》存档，或检查存档版本。当前进度未变。')}
